@@ -3,7 +3,7 @@
     <!-- 左：分层拓扑图 -->
     <div class="pt-card pt-corner acc-cyan pt-fill graph-card">
       <i class="c1"></i><i class="c2"></i>
-      <div class="pt-card-title">全网拓扑<em class="t-sub">分层带状布局 · 电压撞色 · 点击站点进入厂站接线图</em></div>
+      <div class="pt-card-title">全网拓扑<em class="t-sub">分层布局 · 正交连线 · 电压撞色 · 点击站点进入厂站接线图</em></div>
 
       <div class="toolbar">
         <el-radio-group v-model="minVolt" size="small" @change="load">
@@ -19,7 +19,9 @@
         <el-button size="small" @click="resetZoom">重置缩放</el-button>
         <span class="meta" v-if="graph.nodes.length">{{ graph.nodes.length }} 站 · {{ graph.edges.length }} 线</span>
         <span class="legend">
+          <i class="lg-dot" style="background:#ff7a45"></i>750
           <i class="lg-dot" style="background:#ffd34a"></i>330
+          <i class="lg-dot" style="background:#b47aff"></i>220
           <i class="lg-dot" style="background:#00ff9d"></i>110
           <i class="lg-dot" style="background:#cfe8ff"></i>35
           <i class="lg-dot heavy"></i>重载≥80%
@@ -87,7 +89,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { topoGraph } from '../../api/scene'
 
-const PER_ROW = 14      // 层内超 14 个节点折行（蛇形排布）
+const PER_ROW = 12      // 层内超 12 个节点折行（列距≈88px 与站名宽度匹配）
 const ROW_H = 70        // 折行行距
 const BAND_GAP = 55     // 层带间距
 const W = 1100          // 画布宽（层内 14 列 × 80px 间距）
@@ -120,69 +122,98 @@ const fmtVolt = v => {
 const pct = v => (v === null || v === undefined ? '—' : (v * 100).toFixed(1) + '%')
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** 节点与上层带节点的连接度（排布时让枢纽站对齐上层） */
-function upperDegree(id, edges, upperSet) {
-  let d = 0
-  for (const e of edges) {
-    if ((e.from === id && upperSet.has(e.to)) || (e.to === id && upperSet.has(e.from))) d++
-  }
-  return d
-}
-
-/** 分层带状布局：层按电压降序；层内按上层连接度、出线数降序；超 14 个折行蛇形 */
+/** 分层带状布局：层按电压降序；层内按相邻层连接重心（barycenter）双向迭代排序，
+ *  让有连线的新旧层节点尽量对齐以减少交叉；超 14 个折行（正序，不蛇形） */
 function layout(nodes, edges) {
   const levels = [...new Set(nodes.map(n => n.volt))].sort((a, b) => b - a)
-  const pos = new Map()
-  let bandTop = 70
-  let prevIds = new Set()
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  const nb = new Map()
+  nodes.forEach(n => nb.set(n.id, []))
+  edges.forEach(e => { if (nb.has(e.from) && nb.has(e.to)) { nb.get(e.from).push(e.to); nb.get(e.to).push(e.from) } })
+  const layerIds = new Map()
+  levels.forEach(lv => layerIds.set(lv, nodes.filter(n => n.volt === lv).map(n => n.id)))
+  const order = new Map()
   levels.forEach(lv => {
-    const layer = nodes.filter(n => n.volt === lv)
-    const upperSet = prevIds
-    layer.sort((a, b) => upperDegree(b.id, edges, upperSet) - upperDegree(a.id, edges, upperSet)
-      || b.lineCount - a.lineCount)
-    const rowCount = Math.ceil(layer.length / PER_ROW)
-    layer.forEach((n, i) => {
+    layerIds.get(lv).sort((a, b) => (byId.get(b).lineCount || 0) - (byId.get(a).lineCount || 0))
+    layerIds.get(lv).forEach((id, i) => order.set(id, i))
+  })
+  for (let pass = 0; pass < 4; pass++) {
+    const seq = pass % 2 === 0 ? levels : [...levels].reverse()
+    for (const lv of seq) {
+      const ids = layerIds.get(lv)
+      const bary = id => {
+        const ns = nb.get(id).filter(t => byId.get(t).volt !== lv)
+        if (!ns.length) return null
+        return ns.reduce((s, t) => s + order.get(t), 0) / ns.length
+      }
+      ids.sort((a, b) => {
+        const ba = bary(a), bb = bary(b)
+        if (ba == null && bb == null) return (byId.get(b).lineCount || 0) - (byId.get(a).lineCount || 0)
+        if (ba == null) return 1
+        if (bb == null) return -1
+        return ba - bb
+      })
+      ids.forEach((id, i) => order.set(id, i))
+    }
+  }
+  const pos = new Map()
+  const bands = []
+  let bandTop = 70
+  levels.forEach(lv => {
+    const ids = layerIds.get(lv)
+    const rowCount = Math.max(1, Math.ceil(ids.length / PER_ROW))
+    ids.forEach((id, i) => {
       const rowIdx = Math.floor(i / PER_ROW)
       const rowStart = rowIdx * PER_ROW
-      const cols = Math.min(PER_ROW, layer.length - rowStart)   // 末行可能不满
-      let col = i % PER_ROW
-      if (rowIdx % 2 === 1) col = cols - 1 - col                 // 蛇形偶数行反向
-      const x = 60 + col * (W - 120) / Math.max(cols - 1, 1)
-      pos.set(n.id, { x, y: bandTop + rowIdx * ROW_H })
+      const cols = Math.min(PER_ROW, ids.length - rowStart)   // 末行可能不满
+      const col = i % PER_ROW
+      const x = 70 + col * (W - 140) / Math.max(cols - 1, 1)
+      pos.set(id, { x, y: bandTop + rowIdx * ROW_H })
     })
+    bands.push({ volt: lv, y0: bandTop - 26, y1: bandTop + (rowCount - 1) * ROW_H + 30 })
     bandTop += rowCount * ROW_H + BAND_GAP
-    prevIds = new Set(layer.map(n => n.id))
   })
-  return pos
+  return { pos, bands }
 }
 
-/** SVG 字符串：边在底层（正常半透明、重载红线），站点圆点+站名盖上层 */
+/** SVG 字符串：层背景带 → 边（跨层正交折线/同层直线） → 站点圆点+站名 */
 const svg = computed(() => {
   const { nodes, edges } = graph.value
   if (!nodes.length) return ''
-  const pos = layout(nodes, edges)
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  const { pos, bands } = layout(nodes, edges)
   const xs = [...pos.values()].map(p => p.x)
   const ys = [...pos.values()].map(p => p.y)
   const x0 = Math.min(...xs) - 55, x1 = Math.max(...xs) + 55
   const y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 45
+  const bandRects = bands.map(b =>
+    `<rect x="${x0.toFixed(0)}" y="${b.y0.toFixed(0)}" width="${(x1 - x0).toFixed(0)}" height="${(b.y1 - b.y0).toFixed(0)}" fill="rgba(0,212,255,.06)" rx="8"/>` +
+    `<line x1="${x0.toFixed(0)}" y1="${(b.y0 + 30).toFixed(0)}" x2="${x1.toFixed(0)}" y2="${(b.y0 + 30).toFixed(0)}" stroke="rgba(0,212,255,.18)" stroke-dasharray="4 6"/>` +
+    `<text x="${(x0 + 12).toFixed(0)}" y="${(b.y0 + 20).toFixed(0)}" font-size="13" fill="rgba(0,212,255,.6)">${fmtVolt(b.volt)}</text>`).join('')
   const lines = edges.map(e => {
     const a = pos.get(e.from), b = pos.get(e.to)
     if (!a || !b) return ''
     const heavy = e.loadRate != null && e.loadRate >= 0.8
     const c = voltColor(e.volt)
     const t = `${esc(e.name || e.id)}\n电压 ${fmtVolt(e.volt)} · P ${e.p == null ? '—' : Math.round(e.p) + ' MW'} · 负载率 ${pct(e.loadRate)}`
-    return `<line data-line="${esc(e.id)}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"` +
-      ` stroke="${heavy ? '#ff5757' : c}" stroke-width="${heavy ? 2.5 : 1.1}"${heavy ? '' : ' stroke-opacity=".5"'}><title>${t}</title></line>`
+    const va = byId.get(e.from).volt, vb = byId.get(e.to).volt
+    // 同行：直线；跨行/跨层：垂直出发 → 中点水平 → 垂直到端（正交折线，避免斜穿交叉）
+    const d = a.y === b.y
+      ? `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
+      : `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} V ${((a.y + b.y) / 2).toFixed(1)} H ${b.x.toFixed(1)} V ${b.y.toFixed(1)}`
+    return `<path data-line="${esc(e.id)}" d="${d}" fill="none"` +
+      ` stroke="${heavy ? '#ff5757' : c}" stroke-width="${heavy ? 2.5 : 1.1}"${heavy ? '' : ' stroke-opacity=".5"'}><title>${t}</title></path>`
   }).join('')
   const circles = nodes.map(n => {
     const p = pos.get(n.id)
+    const r = n.lineCount >= 8 ? 9 : n.lineCount >= 4 ? 8 : 6.5
     const label = esc(n.name && n.name.length > 8 ? n.name.slice(0, 8) + '…' : n.name)
     const t = `${esc(n.name)}\n${fmtVolt(n.volt)} · 出线 ${n.lineCount} 回`
-    return `<g data-station="${esc(n.id)}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7" fill="${voltColor(n.volt)}"><title>${t}</title></circle>` +
-      `<text x="${p.x.toFixed(1)}" y="${(p.y + 20).toFixed(1)}" font-size="11" text-anchor="middle" fill="#cfe0f5">${label}</text></g>`
+    return `<g data-station="${esc(n.id)}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${voltColor(n.volt)}" stroke="#0a1226" stroke-width="2"><title>${t}</title></circle>` +
+      `<text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" font-size="11" text-anchor="middle" fill="#cfe0f5">${label}</text></g>`
   }).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(x0).toFixed(0)} ${(y0).toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}" preserveAspectRatio="xMidYMid meet">` +
-    `<g>${lines}</g><g>${circles}</g></svg>`
+    `<g>${bandRects}</g><g>${lines}</g><g>${circles}</g></svg>`
 })
 
 const stRows = computed(() => {

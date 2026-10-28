@@ -366,6 +366,8 @@ body::before {
 .el-table th.el-table__cell { background: rgba(0, 212, 255, .08) !important; color: var(--pt-main); }
 .el-table__row:hover td { background: rgba(0, 212, 255, .07) !important; }
 .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell { background: rgba(0, 212, 255, .07) !important; }
+/* 选中行（highlight-current-row）：EP 默认浅蓝近白，深色下覆盖 */
+.el-table__body tr.current-row > td.el-table__cell { background: rgba(0, 212, 255, .12) !important; }
 .el-table::before { display: none !important; }
 .el-table .cell { line-height: 20px; }
 .el-table__empty-block { background: transparent; }
