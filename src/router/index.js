@@ -12,6 +12,11 @@ const routes = [
     children: [
       { path: 'home', component: () => import('../views/home/Home.vue') },
       { path: 'topology', component: () => import('../views/topology/Topology.vue') },
+      {
+        path: 'topology/station',
+        component: () => import('../views/topology/StationTopology.vue'),
+        meta: { title: '单站拓扑', parentTitle: '全网拓扑' }
+      },
       { path: 'station', component: () => import('../views/station/Station.vue') },
       { path: 'mode', component: () => import('../views/mode/Mode.vue') },
       { path: 'protect', component: () => import('../views/protect/Protect.vue') },
@@ -34,6 +39,10 @@ const routes = [
 
 const router = createRouter({ history: createWebHistory(), routes })
 
+const MENU_ROUTE_ALIASES = {
+  '/topology/station': '/topology'
+}
+
 function flattenMenus(menus, acc) {
   menus.forEach(m => {
     if (m.path) acc.push(m.path)
@@ -50,7 +59,8 @@ router.beforeEach(to => {
   if (!store.token) {
     return '/login'
   }
-  if (to.path !== '/home' && !flattenMenus(store.menus, []).includes(to.path)) {
+  const menuPath = MENU_ROUTE_ALIASES[to.path] || to.path
+  if (to.path !== '/home' && !flattenMenus(store.menus, []).includes(menuPath)) {
     return '/home'
   }
   return true

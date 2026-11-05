@@ -66,6 +66,9 @@ onBeforeUnmount(() => clearInterval(timer))
 
 /* 面包屑：顶级菜单名(+' / '+子名)，遍历含分组 */
 const crumb = computed(() => {
+  if (route.meta?.title) {
+    return [route.meta.parentTitle, route.meta.title].filter(Boolean).join(' / ')
+  }
   for (const m of store.menus) {
     if (m.path && isActive(m.path)) return m.menuName
     if (m.children) {

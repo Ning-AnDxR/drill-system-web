@@ -96,9 +96,9 @@
           <i class="c1"></i><i class="c2"></i>
           <div class="pt-card-title">快捷入口</div>
           <div class="quick-grid">
-            <a class="quick-btn" v-for="q in quicks" :key="q.label" @click="goQuick(q)">
+            <router-link class="quick-btn" v-for="q in quicks" :key="q.label" :to="q.to">
               <el-icon><component :is="q.icon" /></el-icon><span>{{ q.label }}</span>
-            </a>
+            </router-link>
           </div>
         </div>
       </div>
@@ -265,9 +265,6 @@ function goWarn(w) {
   ElMessage.info('演示环境：跳转预案「' + w.plan + '」联动校核')
 }
 
-function goQuick(q) {
-  router.push(q.to)
-}
 </script>
 
 <style scoped>
