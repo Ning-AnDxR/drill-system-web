@@ -108,7 +108,7 @@ function buildOption(stations, lines) {
       formatter(p) {
         if (p.seriesType === 'scatter3D') return (p.data && p.data.tip) || p.name
         if (p.seriesType === 'lines3D' && p.data) {
-          return p.data.name + '<br/>潮流 ' + p.data.mw + ' MW · 负载率 ' + p.data.lr + '%' +
+          return p.data.name + '<br/><span style="color:#8fa8c9">示意值</span> ' + p.data.mw + ' MW · 负载率 ' + p.data.lr + '%' +
             (p.data.faultMark ? '<br/><span style="color:#ff8ba0">预想故障点（N-1 基准）</span>' : '')
         }
         return p.name

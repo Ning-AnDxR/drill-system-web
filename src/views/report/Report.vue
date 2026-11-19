@@ -70,7 +70,7 @@
           报告随预案版本归档，可作为审批依据与演练复盘材料
           <div class="foot-btns">
             <el-button size="small" type="warning" @click="toEdit">退回修订</el-button>
-            <el-button size="small" type="primary" @click="toAudit">通过并送审批</el-button>
+            <el-button size="small" type="primary" :loading="submitting" :disabled="submitting" @click="toAudit">通过并送审批</el-button>
           </div>
         </div>
       </div>
@@ -85,13 +85,14 @@
 import { ElMessage } from 'element-plus'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { planReport } from '../../api/plan'
+import { planReport, submitPlanForApproval } from '../../api/plan'
 
 const route = useRoute()
 const router = useRouter()
 
 const d = ref(null)
 const failed = ref(false)
+const submitting = ref(false)
 
 onMounted(async () => {
   try {
@@ -106,9 +107,25 @@ function toEdit() {
   setTimeout(() => router.push('/plan-edit'), 700)
 }
 
-function toAudit() {
-  ElMessage.info('送人工审批')
-  setTimeout(() => router.push('/plan-manage'), 700)
+async function toAudit() {
+  if (submitting.value) return
+  const plan = d.value?.plan?.id || route.query.plan || ''
+  submitting.value = true
+  try {
+    if (d.value?.plan?.status === '编制中' && plan) {
+      await submitPlanForApproval(plan)
+      d.value.plan.status = '待审批'
+    }
+    ElMessage.success('已提交审批')
+    router.push({
+    path: '/plan-manage',
+    query: { plan, action: 'audit' }
+    })
+  } catch (e) {
+    ElMessage.error(e?.message || '提交审批失败')
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 

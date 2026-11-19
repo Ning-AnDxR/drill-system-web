@@ -33,3 +33,14 @@ export const jobChangeStatus = (id, status) => request.put(`/sys/jobs/${id}/stat
 export const jobRun = id => request.post(`/sys/jobs/${id}/run`)
 export const jobLogs = (id, params) => request.get(`/sys/jobs/${id}/logs`, { params })
 
+export const planConfigOptions = () => request.get('/sys/plan-configs/options')
+export const planConfigFaults = params => request.get('/sys/plan-configs/faults', { params })
+export const createPlanConfigFault = data => request.post('/sys/plan-configs/faults', data)
+export const updatePlanConfigFault = (id, data) => request.put(`/sys/plan-configs/faults/${id}`, data)
+export const publishPlanConfigFault = id => request.post(`/sys/plan-configs/faults/${id}/publish`)
+export const deletePlanConfigFault = id => request.delete(`/sys/plan-configs/faults/${id}`)
+export const planConfigBlocks = params => request.get('/sys/plan-configs/blocks', { params })
+export const createPlanConfigBlock = data => request.post('/sys/plan-configs/blocks', data)
+export const updatePlanConfigBlock = (id, data) => request.put(`/sys/plan-configs/blocks/${id}`, data)
+export const deletePlanConfigBlock = id => request.delete(`/sys/plan-configs/blocks/${id}`)
+

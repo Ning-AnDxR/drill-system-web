@@ -170,6 +170,12 @@ body::before {
   font-size: 13px;
   transition: all .2s;
 }
+.pt-sub-item.no-icon::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
 .pt-sub-item:hover { color: var(--pt-main); background: rgba(0, 212, 255, .12); padding-left: 16px; }
 .pt-sub-item.active {
   color: var(--pt-main);
@@ -394,7 +400,157 @@ body::before {
 .el-radio__input.is-checked + .el-radio__label { color: var(--pt-main); }
 .el-select-dropdown, .el-picker-panel, .el-dropdown-menu { background: #0b1c3c !important; border-color: var(--pt-border) !important; }
 .el-select-dropdown__item { color: var(--pt-text) !important; }
-.el-select-dropdown__item.hover, .el-select-dropdown__item:hover { background: rgba(0, 212, 255, .12) !important; }
+.el-select-dropdown__item.hover,
+.el-select-dropdown__item.is-hovering,
+.el-select-dropdown__item:hover {
+  background: rgba(0, 212, 255, .16) !important;
+  background-color: rgba(0, 212, 255, .16) !important;
+  color: #eaf6ff !important;
+}
+.el-select-dropdown__item.is-selected {
+  background: rgba(0, 212, 255, .28) !important;
+  color: #f4fcff !important;
+  font-weight: 600;
+}
+.el-select-dropdown__item.is-selected:hover,
+.el-select-dropdown__item.is-selected.is-hovering,
+.el-select-dropdown__item.is-selected.hover {
+  background: rgba(0, 212, 255, .38) !important;
+  background-color: rgba(0, 212, 255, .38) !important;
+  color: #ffffff !important;
+}
+.el-select-dropdown__item.is-disabled { color: rgba(143, 168, 201, .45) !important; }
+.el-select-group__title { color: #7fe0ff !important; }
+
+/* 预案台账筛选与操作菜单：提高暗色可读性，去掉默认白色悬停条 */
+.plan-filter-popper.el-popper,
+.plan-action-popper.el-popper {
+  padding: 4px;
+  border: 1px solid rgba(68, 174, 205, .32) !important;
+  border-radius: 7px !important;
+  background: #0b203c !important;
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, .48),
+    0 0 18px rgba(0, 212, 255, .07),
+    inset 0 1px 0 rgba(255, 255, 255, .04) !important;
+  overflow: hidden;
+}
+
+.plan-filter-popper .el-popper__arrow::before,
+.plan-action-popper .el-popper__arrow::before {
+  border-color: rgba(68, 174, 205, .32) !important;
+  background: #0b203c !important;
+}
+
+.plan-filter-popper .el-select-dropdown,
+.plan-action-popper .el-dropdown-menu {
+  padding: 2px;
+  background: transparent !important;
+}
+
+.plan-filter-popper .el-select-dropdown__list {
+  padding: 0;
+}
+
+.plan-filter-popper .el-select-dropdown__item,
+.plan-action-popper .el-dropdown-menu__item {
+  min-height: 34px;
+  margin: 2px 0;
+  padding: 7px 13px;
+  border-radius: 4px;
+  color: #b8ccdc !important;
+  font-size: 12px;
+  line-height: 20px;
+  transition: color .14s ease, background .14s ease, box-shadow .14s ease, transform .14s ease;
+}
+
+.plan-filter-popper .el-select-dropdown__item.hover,
+.plan-filter-popper .el-select-dropdown__item.is-hovering,
+.plan-filter-popper .el-select-dropdown__item:hover,
+.plan-action-popper .el-dropdown-menu__item:not(.is-disabled):hover,
+.plan-action-popper .el-dropdown-menu__item:not(.is-disabled):focus {
+  color: #edfaff !important;
+  background: rgba(0, 212, 255, .1) !important;
+  box-shadow: inset 2px 0 0 rgba(0, 212, 255, .88);
+  transform: translateX(1px);
+}
+
+.plan-filter-popper .el-select-dropdown__item.is-selected {
+  color: #82e4f6 !important;
+  background: rgba(0, 212, 255, .13) !important;
+  box-shadow: inset 2px 0 0 var(--pt-main);
+  font-weight: 600;
+}
+
+.plan-action-popper .el-dropdown-menu__item .el-icon {
+  color: #7798b1;
+  transition: color .14s ease, transform .14s ease;
+}
+
+.plan-action-popper .el-dropdown-menu__item:hover .el-icon,
+.plan-action-popper .el-dropdown-menu__item:focus .el-icon {
+  color: #7fe0ff;
+  transform: translateX(1px) scale(1.06);
+}
+
+.plan-action-popper .el-dropdown-menu__item--divided {
+  margin-top: 5px;
+  border-top: 1px solid rgba(79, 138, 165, .2);
+}
+
+.plan-action-popper .el-dropdown-menu__item--divided::before {
+  display: none;
+}
+
+.plan-action-popper .delete-command {
+  color: #ff9aaa !important;
+}
+
+.plan-action-popper .delete-command:hover,
+.plan-action-popper .delete-command:focus {
+  color: #ffd4db !important;
+  background: rgba(255, 77, 94, .09) !important;
+  box-shadow: inset 2px 0 0 rgba(255, 77, 94, .72);
+}
+
+.plan-action-popper .delete-command:hover .el-icon,
+.plan-action-popper .delete-command:focus .el-icon {
+  color: #ff9aaa;
+}
+
+.plan-filter-popper.el-zoom-in-top-enter-active,
+.plan-filter-popper.el-zoom-in-top-leave-active,
+.plan-action-popper.el-zoom-in-top-enter-active,
+.plan-action-popper.el-zoom-in-top-leave-active {
+  clip-path: inset(0 0 0 0 round 7px);
+  transform-origin: top center;
+  transition:
+    clip-path .18s cubic-bezier(.2, .8, .2, 1),
+    opacity .14s ease,
+    transform .18s cubic-bezier(.2, .8, .2, 1) !important;
+}
+
+.plan-filter-popper.el-zoom-in-top-enter-from,
+.plan-filter-popper.el-zoom-in-top-leave-to,
+.plan-action-popper.el-zoom-in-top-enter-from,
+.plan-action-popper.el-zoom-in-top-leave-to {
+  clip-path: inset(0 0 100% 0 round 7px);
+  opacity: 0;
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-filter-popper .el-select-dropdown__item,
+  .plan-action-popper .el-dropdown-menu__item,
+  .plan-action-popper .el-dropdown-menu__item .el-icon,
+  .plan-filter-popper.el-zoom-in-top-enter-active,
+  .plan-filter-popper.el-zoom-in-top-leave-active,
+  .plan-action-popper.el-zoom-in-top-enter-active,
+  .plan-action-popper.el-zoom-in-top-leave-active {
+    transition: none;
+  }
+}
+
 .el-popper[x-placement^=bottom] .popper__arrow, .el-popper[x-placement^=bottom] .popper__arrow::after { border-bottom-color: var(--pt-border) !important; }
 .el-message-box { background: #0b1c3c !important; border: 1px solid var(--pt-border); }
 .el-message-box__title, .el-message-box__message { color: var(--pt-text) !important; }
@@ -445,6 +601,62 @@ body::before {
 .el-tag--warning { background-color: rgba(255, 211, 74, .1) !important; border-color: rgba(255, 211, 74, .45) !important; color: #ffe8a8 !important; }
 .el-tag--danger { background-color: rgba(255, 77, 94, .12) !important; border-color: rgba(255, 77, 94, .45) !important; color: #ffb3ba !important; }
 .el-tag--info { background-color: rgba(107, 122, 144, .12) !important; border-color: rgba(107, 122, 144, .45) !important; color: #a9b7c9 !important; }
+/* 信息标签只保留底色，不再在文字外叠加描边 */
+.el-tag,
+.pt-tag,
+.tag,
+.tag-plan,
+.tag-repair,
+.auto-tag,
+.reserve-tag,
+.ft-tag,
+.ft-line,
+.ft-tr,
+.ft-bus,
+.ft-ovr,
+.rk-high,
+.rk-mid,
+.rk-low,
+.mc-tag,
+.op-tag,
+.st-tag,
+.st-ok,
+.st-none,
+.st-chg,
+.op-stop,
+.op-move,
+.op-Run,
+.op-lock,
+.act-upd,
+.act-ok,
+.act-draft,
+.stat-chip,
+.legend-chip,
+.badge-warn,
+.badge-bad,
+.br-badge,
+.vc-status,
+.vs-wait,
+.vs-run,
+.vs-done,
+.vs-ok,
+.vs-fail,
+.tb-chip,
+.pv-live,
+.tb-plan-no,
+.tb-tpl,
+.tb-ready,
+.step-role,
+.rc,
+.rpt-verdict {
+  border: 0 !important;
+}
+.el-select__selected-item,
+.el-select__selected-item .el-tag {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 /* 默认按钮（弹窗"取消"等）：EP 默认白底，改深色 */
 .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link) {
   background: rgba(0, 212, 255, .06); border-color: var(--pt-border); color: var(--pt-text);

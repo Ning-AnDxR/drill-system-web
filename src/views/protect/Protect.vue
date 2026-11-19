@@ -91,12 +91,14 @@
           </el-table-column>
           <el-table-column label="操作" width="110" fixed="right">
             <template #default="s">
-              <el-button link type="primary" @click="openEdit(s.row)">编辑</el-button>
-              <el-popconfirm title="确认删除该保护记录？" @confirm="doDelete(s.row)">
-                <template #reference>
-                  <el-button link type="danger">删除</el-button>
-                </template>
-              </el-popconfirm>
+              <div class="protect-actions">
+                <el-button link type="primary" @click="openEdit(s.row)">编辑</el-button>
+                <el-popconfirm title="确认删除该保护记录？" @confirm="doDelete(s.row)">
+                  <template #reference>
+                    <el-button link type="danger">删除</el-button>
+                  </template>
+                </el-popconfirm>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -318,4 +320,17 @@ onMounted(() => {
 .dev-cell span { font-size: 11px; color: var(--pt-text2); }
 .state-on { color: #00ff9d; }
 .state-off { color: #8fa8c9; }
+.protect-actions { display: inline-flex; align-items: center; gap: 14px; }
+.protect-actions :deep(.el-button.is-link) {
+  margin-left: 0 !important;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.protect-actions :deep(.el-button.is-link.el-button--primary) { color: #61d6ee !important; }
+.protect-actions :deep(.el-button.is-link.el-button--danger) { color: #ef8e97 !important; }
+.protect-actions :deep(.el-button.is-link:hover) { background: transparent !important; }
+.protect-actions :deep(.el-button.is-link.el-button--primary:hover) { color: #a8efff !important; }
+.protect-actions :deep(.el-button.is-link.el-button--danger:hover) { color: #ffc1c8 !important; }
 </style>

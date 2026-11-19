@@ -13,8 +13,9 @@
           <div v-else class="pt-nav-item" :class="{active: groupActive(m)}">
             <span class="pt-nav-link"><span>{{ m.menuName }}</span><el-icon><ArrowDown /></el-icon></span>
             <div class="pt-nav-sub">
-              <router-link v-for="c in m.children" :key="c.id" class="pt-sub-item" :class="{active: isActive(c.path)}" :to="c.path">
-                <el-icon v-if="c.icon"><component :is="iconComp(c.icon)" /></el-icon><span>{{ c.menuName }}</span>
+              <router-link v-for="c in m.children" :key="c.id" class="pt-sub-item"
+                :class="{active: isActive(c.path), 'no-icon': !menuIcon(c)}" :to="c.path">
+                <el-icon v-if="menuIcon(c)"><component :is="menuIcon(c)" /></el-icon><span>{{ menuLabel(c) }}</span>
               </router-link>
             </div>
           </div>
@@ -73,7 +74,7 @@ const crumb = computed(() => {
     if (m.path && isActive(m.path)) return m.menuName
     if (m.children) {
       for (const c of m.children) {
-        if (isActive(c.path)) return m.menuName + ' / ' + c.menuName
+        if (isActive(c.path)) return m.menuName + ' / ' + menuLabel(c)
       }
     }
   }
@@ -82,6 +83,12 @@ const crumb = computed(() => {
 
 function isActive(p) {
   return route.path === p || route.path.startsWith(p + '/')
+}
+function menuLabel(menu) {
+  return menu.path === '/system/plan-config' ? '预案配置' : menu.menuName
+}
+function menuIcon(menu) {
+  return menu.path === '/system/plan-config' ? null : iconComp(menu.icon)
 }
 function groupActive(m) {
   return (m.children || []).some(c => isActive(c.path))

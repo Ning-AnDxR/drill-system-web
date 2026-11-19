@@ -32,6 +32,7 @@ const routes = [
       { path: 'system/menu', component: () => import('../views/system/Menu.vue') },
       { path: 'system/dict', component: () => import('../views/system/Dict.vue') },
       { path: 'system/job', component: () => import('../views/system/Job.vue') },
+      { path: 'system/plan-config', component: () => import('../views/system/PlanConfig.vue') },
       { path: 'system/regulation', component: () => import('../views/system/Regulation.vue') }
     ]
   }
