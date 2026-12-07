@@ -1,7 +1,7 @@
 <template>
   <div class="pt-page">
     <div class="pt-card pt-fill">
-      <div class="pt-card-title">规程条款库<em class="t-sub">《国家电网有限公司安全事故调查规程》电网事件分级条款 · 预案风险分析定级对照</em></div>
+      <div class="pt-card-title">规程条款库</div>
       <div class="toolbar">
         <el-input v-model="kw" size="small" placeholder="条款号 / 类别 / 内容（如 4.2.6、减供负荷）" style="width:280px" clearable @keyup.enter="load" @clear="load" />
         <el-select v-model="level" size="small" style="width:150px" clearable placeholder="全部等级" @change="load">

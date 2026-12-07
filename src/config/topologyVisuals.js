@@ -171,9 +171,9 @@ export function getTopWeightNames(nodes, ratio, mode = 'voltage') {
 }
 
 // 名称字号与站点大小同源：都由权重决定，权重越高字号越大。
-// 大屏汇报场景优先保证站名可读，高于原 5~7px 的密集视图基准。
-const LABEL_FONT_MIN = 11
-const LABEL_FONT_MAX = 13.5
+// 全网视图同时展示多电压等级，字号略收小以减少标签拥挤。
+const LABEL_FONT_MIN = 10
+const LABEL_FONT_MAX = 12
 
 export function getStationLabelFontSize(node, mode = 'voltage') {
   const weight = getNodeWeight(node, mode)

@@ -319,6 +319,10 @@ test('switches solver work by graph size', () => {
   assert.equal(getTopologyLayoutProfile(80, 120).name, 'full')
   assert.equal(getTopologyLayoutProfile(180, 300).name, 'balanced')
   assert.equal(getTopologyLayoutProfile(320, 700).name, 'overview')
+  assert.equal(
+    getTopologyLayoutProfile(180, 300, { layoutProfile: 'overview' }).name,
+    'overview'
+  )
   assert.ok(getTopologyLayoutProfile(80, 120).pairSwapBudget > 0)
   assert.ok(
     getTopologyLayoutProfile(320, 700).relaxIterations

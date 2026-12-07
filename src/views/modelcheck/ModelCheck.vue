@@ -1,7 +1,7 @@
 <template>
   <div class="pt-page">
     <div class="pt-card pt-fill">
-      <div class="pt-card-title">模型校核<em class="t-sub">导入镜像 + 拓扑归并后的五规则体检 · 手动触发</em></div>
+      <div class="pt-card-title">模型校核</div>
       <div class="toolbar">
         <el-select v-model="batch" size="small" style="width:200px" placeholder="校核批次" clearable @change="load">
           <el-option v-for="b in batches" :key="b" :label="'批次 ' + String(b).slice(-6)" :value="b" />
@@ -43,7 +43,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, shallowRef } from 'vue'
 import { ElMessage } from 'element-plus'
 import { modelCheckRun, modelCheckResults, topologyBuild } from '../../api/model'
 
@@ -55,7 +55,7 @@ const RULES = [
   { code: 'R05', name: '母线粒度', cls: 'red' }
 ]
 
-const list = ref([])
+const list = shallowRef([])
 const batches = ref([])
 const batch = ref(null)
 const curBatch = ref(null)
@@ -126,3 +126,4 @@ onMounted(load)
 .s-label { font-size: 12px; color: #8fb3d9; margin-top: 2px; }
 .cnt { color: #8fb3d9; font-size: 12px; margin-left: 8px; }
 </style>
+

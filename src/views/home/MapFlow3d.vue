@@ -17,8 +17,13 @@ const props = defineProps({
 const el = ref(null)
 let chart = null
 
+let chartResizeTimer = 0
 function onResize() {
   chart && chart.resize()
+}
+function scheduleChartResize() {
+  clearTimeout(chartResizeTimer)
+  chartResizeTimer = window.setTimeout(onResize, 100)
 }
 
 onMounted(() => {
@@ -26,11 +31,13 @@ onMounted(() => {
   echarts.registerMap('dingxi', DINGXI_GEO)
   chart = echarts.init(el.value)
   chart.setOption(buildOption(props.stations, props.lines))
-  window.addEventListener('resize', onResize)
+  window.addEventListener('resize', scheduleChartResize)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', onResize)
+  clearTimeout(chartResizeTimer)
+  chartResizeTimer = 0
+  window.removeEventListener('resize', scheduleChartResize)
   if (chart) { chart.dispose(); chart = null }
 })
 
@@ -176,3 +183,4 @@ function buildOption(stations, lines) {
 <style scoped>
 .map3d { position: absolute; inset: 0; }
 </style>
+

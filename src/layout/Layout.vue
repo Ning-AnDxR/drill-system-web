@@ -35,9 +35,8 @@
 </template>
 
 <script setup>
-import * as Icons from '@element-plus/icons-vue'
 import { ArrowDown, User, SwitchButton, Location } from '@element-plus/icons-vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import ParticleBg from '../components/ParticleBg.vue'
@@ -48,9 +47,19 @@ const route = useRoute()
 
 const menus = computed(() => store.menus)
 
-/* 菜单 ICON 字段 → @element-plus/icons-vue 组件 */
+/* 菜单 ICON 字段 → @element-plus/icons-vue 组件。
+   图标库拆成异步 chunk，避免它进入首屏关键路径。 */
+const iconComponentCache = new Map()
+const missingIcon = { name: 'MissingMenuIcon', render: () => null }
 function iconComp(name) {
-  return Icons[name] || null
+  if (!name) return null
+  if (iconComponentCache.has(name)) return iconComponentCache.get(name)
+  const component = defineAsyncComponent(async () => {
+    const icons = await import('@element-plus/icons-vue')
+    return icons[name] || missingIcon
+  })
+  iconComponentCache.set(name, component)
+  return component
 }
 
 /* 实时时钟：YYYY-MM-DD HH:mm:ss 星期X */
@@ -98,3 +107,5 @@ function logout() {
   router.push('/login')
 }
 </script>
+
+

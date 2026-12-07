@@ -1,7 +1,6 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Graph } from '@antv/g6'
 import {
   Aim,
   ArrowRight,
@@ -30,11 +29,15 @@ import {
   getZoomSizeFactor,
   ZOOM_LOCK_THRESHOLD
 } from '../../config/topologyVisuals'
-import { computeTopologyLayout } from '../../utils/topologyLayout'
 import { destroyGraphInstance, renderGraphInstance } from '../../utils/graphLifecycle'
 import { buildTopologyViewModel } from '../../utils/topologyGraphModel'
 import { planLabelCollisions } from '../../utils/topologyLabelLayout'
 import { buildCollapsedLeafGraph } from '../../utils/topologyLeaves'
+import {
+  clearTopologyLayoutCache,
+  getCachedTopologyLayout,
+  setCachedTopologyLayout
+} from '../../utils/topologyLayoutCache'
 
 const router = useRouter()
 
@@ -51,12 +54,12 @@ const voltageFilterOptions = [
 const containerRef = ref(null)
 const loading = ref(false)
 const error = ref('')
-const graphData = ref(null)
+const graphData = shallowRef(null)
 const selectedName = ref('')
 const searchTerm = ref('')
 // 搜索无结果的提示：只贴在搜索框下方，不占用画布错误层（重试按钮会重新查询）
 const searchError = ref('')
-const voltageFilter = ref(110)
+const voltageFilter = ref('all')
 const hiddenVoltages = ref(new Set())
 // 多选模式：开启后可点选多个站，同时高亮它们的所有连接关系
 const multiSelectMode = ref(false)
@@ -87,6 +90,7 @@ const GROUP_COLOR_STATES = Object.fromEntries(
   GROUP_COLORS.map((color, index) => [`groupColor${index}`, { labelFill: color }])
 )
 const showDetachedGroups = ref(false)
+let topologyDataRevision = 0
 // ---- 固定布局参数：观感稳定后不再暴露给业务页面调整 ----
 const BEST_LAYOUT_OPTIONS = Object.freeze({
   // 基础层级间距
@@ -101,6 +105,7 @@ const BEST_LAYOUT_OPTIONS = Object.freeze({
 })
 const layoutOptions = ref({ ...BEST_LAYOUT_OPTIONS })
 let graph = null
+let GraphClass = null
 let requestController = null
 let focusedStationName = ''
 let stateRevision = 0
@@ -126,6 +131,75 @@ let zoomSyncFrame = 0
 let canvasResizeObserver = null
 let canvasRelayoutTimer = 0
 let canvasLayoutKey = ''
+
+// 拓扑布局计算可能达到秒级，放到 Worker 中执行，避免阻塞页面交互。
+let topologyLayoutWorker = null
+let topologyLayoutWorkerBusy = false
+let topologyLayoutRequestSeq = 0
+const topologyLayoutRequests = new Map()
+
+function createTopologyLayoutWorker() {
+  const worker = new Worker(
+    new URL('../../workers/topologyLayout.worker.js', import.meta.url),
+    { type: 'module' }
+  )
+  worker.addEventListener('message', (event) => {
+    topologyLayoutWorkerBusy = false
+    const { requestId, positions, error } = event.data || {}
+    const settle = topologyLayoutRequests.get(requestId)
+    if (!settle) {
+      return
+    }
+    topologyLayoutRequests.delete(requestId)
+    if (error) {
+      settle.reject(new Error(error))
+    } else {
+      settle.resolve(new Map(positions))
+    }
+  })
+  return worker
+}
+
+function terminateTopologyLayoutWorker() {
+  if (!topologyLayoutWorker) {
+    return
+  }
+  topologyLayoutWorker.terminate()
+  topologyLayoutWorker = null
+  topologyLayoutWorkerBusy = false
+  topologyLayoutRequests.forEach(({ reject }) => {
+    reject(new Error('拓扑布局计算已取消'))
+  })
+  topologyLayoutRequests.clear()
+}
+
+function requestTopologyLayout(nodes, edges, options) {
+  // 一次只保留最新布局任务。旧任务尚未完成时直接终止 Worker，
+  // 避免连续切换筛选时旧计算继续占用 CPU 并排队拖慢新结果。
+  if (topologyLayoutWorker && topologyLayoutWorkerBusy) {
+    terminateTopologyLayoutWorker()
+  }
+  if (!topologyLayoutWorker) {
+    topologyLayoutWorker = createTopologyLayoutWorker()
+  }
+
+  const requestId = ++topologyLayoutRequestSeq
+  return new Promise((resolve, reject) => {
+    topologyLayoutRequests.set(requestId, { resolve, reject })
+    topologyLayoutWorkerBusy = true
+    topologyLayoutWorker.postMessage({
+      requestId,
+      nodes: nodes.map((node) => ({
+        name: node.name,
+        voltageKv: node.voltageKv,
+        degree: node.degree,
+        lineCount: node.lineCount
+      })),
+      edges: edges.map((edge) => ({ source: edge.source, target: edge.target })),
+      options
+    })
+  })
+}
 
 const allNodes = computed(() => graphData.value?.nodes || [])
 const allEdges = computed(() => graphData.value?.edges || [])
@@ -598,7 +672,7 @@ function createEdgeDatum(edge, positions, backboneEdgeIds) {
   }
 }
 
-function buildGraphData(width, height) {
+async function buildGraphData(width, height) {
   const layoutWidth = Math.max(width, 360)
   const layoutHeight = Math.max(height, 440)
   const layoutNodes = nodes.value
@@ -612,13 +686,28 @@ function buildGraphData(width, height) {
     forcedLabelNames,
     weightMode
   )
-  const positions = computeTopologyLayout(layoutNodes, layoutEdges, {
-    width: layoutWidth,
-    height: layoutHeight,
-    labelNames: labelCandidates,
-    voltageTier: Number.parseInt(voltageFilter.value, 10) || 0,
-    ...layoutOptions.value
-  })
+  const layoutKey = [
+    topologyDataRevision,
+    Math.round(layoutWidth),
+    Math.round(layoutHeight),
+    voltageFilter.value,
+    weightMode
+  ].join('|')
+  let positions = getCachedTopologyLayout(layoutKey)
+  if (!positions) {
+    // The server radial layout was too schematic for this operational graph.
+    // Keep the established topology solver so voltage layers, branches and
+    // leaf stations keep their familiar visual structure.
+    positions = await requestTopologyLayout(layoutNodes, layoutEdges, {
+      width: layoutWidth,
+      height: layoutHeight,
+      labelNames: labelCandidates,
+      layoutProfile: layoutNodes.length > 90 ? 'overview' : undefined,
+      voltageTier: Number.parseInt(voltageFilter.value, 10) || 0,
+      ...layoutOptions.value
+    })
+    setCachedTopologyLayout(layoutKey, positions)
+  }
 
   // 新图初始缩放恒为 1（适应画布），先按 100% 档位生成唯一一份名称规划
   const labelPlan = buildLabelPlan(layoutNodes, positions, layoutWidth, layoutHeight, {
@@ -662,8 +751,9 @@ async function renderGraph(revision = loadRevision) {
   if (revision !== loadRevision) {
     return
   }
-  if (graph) {
+  if (graph && !graph.destroyed) {
     viewportClampGraph = null
+  } else if (graph) {
     destroyGraphInstance(graph)
     graph = null
   }
@@ -672,10 +762,36 @@ async function renderGraph(revision = loadRevision) {
     ?.getBoundingClientRect()
   const width = Math.max(panelRect?.width || containerRef.value.clientWidth, 320)
   const height = Math.max(panelRect?.height || containerRef.value.clientHeight, 440)
+  let nextGraphData
+  try {
+    nextGraphData = await buildGraphData(width, height)
+  } catch (layoutError) {
+    if (revision !== loadRevision) {
+      return
+    }
+    throw layoutError
+  }
+  if (revision !== loadRevision) {
+    return
+  }
   canvasLayoutKey = viewportLayoutKey(width, height)
-  graph = new Graph({
+  if (graph && !graph.destroyed) {
+    // G6 v5 computes an element diff for setData; reusing the instance avoids
+    // canvas destruction, event re-binding, and a full renderer rebuild.
+    graph.setData(nextGraphData)
+  } else {
+    if (graph) {
+      destroyGraphInstance(graph)
+      graph = null
+    }
+    const { Graph: LoadedGraph } = await import('@antv/g6')
+    GraphClass = LoadedGraph
+    if (revision !== loadRevision) {
+      return
+    }
+    graph = new GraphClass({
     container: containerRef.value,
-    data: buildGraphData(width, height),
+    data: nextGraphData,
     autoResize: true,
     padding: 0,
     zoomRange: [0.28, 4],
@@ -800,6 +916,8 @@ async function renderGraph(revision = loadRevision) {
       refreshNodeLabels(graph, { force: true })
     }
   })
+  }
+
   const activeGraph = graph
   activeGraph.on('aftertransform', () => {
     keepGraphInViewport(activeGraph)
@@ -840,7 +958,7 @@ async function renderGraph(revision = loadRevision) {
   }
 }
 
-async function loadGraph() {
+async function loadGraph(fresh = false) {
   const revision = ++loadRevision
   // 请求序号与渲染代次分离：请求期间切换筛选/视图只会让 revision 变新，
   // 不该把这一次有效响应丢掉（否则 loading 会永远停在「正在读取」）
@@ -863,11 +981,13 @@ async function loadGraph() {
   stateUpdateChain = Promise.resolve()
 
   try {
-    const data = await getTopologyGraph(requestController.signal)
+    const data = await getTopologyGraph(requestController.signal, { fresh })
     if (requestId !== loadRequestId) {
       return
     }
     graphData.value = data
+    topologyDataRevision += 1
+    clearTopologyLayoutCache()
     await nextTick()
     await waitForCanvasLayout()
     // 用最新的渲染代次绘制：请求期间的筛选/视图切换会在新数据上生效
@@ -1391,7 +1511,7 @@ function openStationDiagramPage() {
   }
   router.push({
     path: '/station',
-    query: { stationId: station.id }
+    query: { stationName: stationName, stationId: station.id }
   })
 }
 
@@ -1780,6 +1900,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   loadRevision += 1
+  terminateTopologyLayoutWorker()
   requestController?.abort()
   if (zoomSyncFrame) {
     cancelAnimationFrame(zoomSyncFrame)
@@ -1808,14 +1929,13 @@ onBeforeUnmount(() => {
       <div class="topology-heading">
         <div class="pt-card-title">
           全网拓扑
-          <em class="t-sub">变电站关系总览 · 电压分级 · 全网连接</em>
         </div>
         <div class="header-meta">
         <span class="live-state">
           <i></i>
           {{ dataTimestamp ? `${dataTimestamp} 更新` : '等待数据' }}
         </span>
-        <button type="button" class="refresh-button" title="刷新数据" @click="loadGraph">
+        <button type="button" class="refresh-button" title="刷新数据" @click="loadGraph(true)">
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </button>
@@ -1908,7 +2028,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="error" class="canvas-state error-state">
           <span>{{ error }}</span>
-          <button type="button" @click="loadGraph">重试</button>
+          <button type="button" @click="loadGraph(true)">重试</button>
         </div>
         <div class="canvas-caption">
           <span>{{ qualityText }}</span>
@@ -3200,3 +3320,12 @@ onBeforeUnmount(() => {
   }
 }
 </style>
+
+
+
+
+
+
+
+
+

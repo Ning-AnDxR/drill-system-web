@@ -72,7 +72,6 @@
           <section class="form-section">
             <div class="section-title">
               <span>场景定义</span>
-              <small>故障类型按线路、变压器、母线三类统一维护</small>
             </div>
             <el-form :model="form" label-position="top" class="config-form">
               <div class="field-grid">
@@ -112,7 +111,6 @@
           <section class="form-section">
             <div class="section-title">
               <span>处置流程与输出</span>
-              <small>首版通过处置引擎复用成熟流程，步骤顺序作为配置契约保留</small>
             </div>
             <div class="field-grid">
               <el-form-item label="处置流程编码">
@@ -139,7 +137,6 @@
           <section class="form-section block-section">
             <div class="section-title">
               <span>可复用步骤单元</span>
-              <small>顺序就是生成时的处置顺序，单元定义在步骤库中统一维护</small>
             </div>
             <div class="block-picker">
               <el-select v-model="blockToAdd" filterable placeholder="选择一个步骤单元加入流程" style="width:320px">

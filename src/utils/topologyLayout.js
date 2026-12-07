@@ -75,6 +75,11 @@ export function computeTopologyLayout(nodes, edges, options = {}) {
         }
       })
     })
+    const componentProfile = getTopologyLayoutProfile(
+      component.length,
+      componentEdges.length,
+      options
+    )
     const box = boxes[index]
     let refined = new Map(
       component.map((node) => [
@@ -93,13 +98,13 @@ export function computeTopologyLayout(nodes, edges, options = {}) {
       refined,
       componentEdges,
       box,
-      8
+      componentProfile.crossingRounds
     )
     refined = reduceCrossingsByLocalOrbits(
       refined,
       componentEdges,
       box,
-      component.length <= 80 ? 8 : 1
+      component.length > 120 ? 0 : (component.length <= 80 ? 8 : 1)
     )
     refined = repairOutlierEdgePositions(
       refined,
@@ -180,6 +185,21 @@ export function expandVoltageTierPositions(positions, box, voltageTier) {
 export function getTopologyLayoutProfile(nodeCount, edgeCount, options = {}) {
   const nodes = Math.max(0, Number(nodeCount) || 0)
   const edges = Math.max(0, Number(edgeCount) || 0)
+  if (String(options.layoutProfile || '').toLowerCase() === 'overview') {
+    return {
+      name: 'overview',
+      localSearchPasses: 0,
+      pairSwapBudget: 0,
+      pairSwapPasses: 0,
+      meshIterations: 0,
+      stressIterations: 36,
+      crossingRounds: 0,
+      hardRepairMoves: 5,
+      relaxIterations: 24,
+      leafSideSteps: 5,
+      leafRingSteps: 3
+    }
+  }
   const fullNodeLimit = Math.max(1, Number(options.fullNodeLimit ?? 120))
   const fullEdgeLimit = Math.max(1, Number(options.fullEdgeLimit ?? 260))
   const balancedNodeLimit = Math.max(
@@ -228,7 +248,7 @@ export function getTopologyLayoutProfile(nodeCount, edgeCount, options = {}) {
     pairSwapPasses: 0,
     meshIterations: 0,
     stressIterations: 36,
-    crossingRounds: 3,
+    crossingRounds: 0,
     hardRepairMoves: 5,
     relaxIterations: 24,
     leafSideSteps: 5,
@@ -649,6 +669,44 @@ function layoutComponent(component, adjacency, nodeByName, box, options) {
   orderLayersByParents(layerKeys, orders, adjacency, nodeByName)
 
   let placement = createPlacement(box, layerKeys, orders, adjacency, nodeByName, options)
+  if (solverProfile.name === 'overview' && component.length > 120) {
+    const placedEdges = fullComponentEdges
+      .map(([source, target]) => ({
+        a: placement.positions.get(source),
+        b: placement.positions.get(target)
+      }))
+      .filter((edge) => edge.a && edge.b)
+    if (hasCore) {
+      placeGreedyLeaves(
+        leafNodes,
+        placement.positions,
+        placement.center,
+        placedEdges,
+        adjacency,
+        nodeByName,
+        componentNames,
+        leafNames,
+        solverProfile
+      )
+    }
+    const unplacedLeaves = leafNodes.filter(
+      (node) => !placement.positions.has(node.name)
+    )
+    if (unplacedLeaves.length > 0) {
+      placeGreedyLeaves(
+        unplacedLeaves,
+        placement.positions,
+        placement.center,
+        placedEdges,
+        adjacency,
+        nodeByName,
+        componentNames,
+        leafNames,
+        solverProfile
+      )
+    }
+    return placement.positions
+  }
   const scoreCandidate = (positions) => scorePlacement(
     positions,
     componentEdges,
@@ -847,7 +905,7 @@ function layoutComponent(component, adjacency, nodeByName, box, options) {
     repairedPositions,
     fullComponentEdges,
     box,
-    layoutNodes.length <= 80 ? 8 : 1
+    layoutNodes.length > 120 ? 0 : (layoutNodes.length <= 80 ? 8 : 1)
   )
   return centerPositionsInBox(repairedPositions, box)
 }
@@ -2114,6 +2172,9 @@ export function relaxTriangularBackbone(positions, componentEdges, box, options 
 }
 
 export function reduceBackboneCrossings(positions, componentEdges, box, rounds = 3) {
+  if (rounds <= 0) {
+    return positions
+  }
   const working = clonePositions(positions)
   let currentCrossings = countEdgeCrossings(working, componentEdges)
   if (currentCrossings === 0) {

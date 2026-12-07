@@ -9,7 +9,6 @@
           <div>
             <div class="rpt-no">报告编号 {{ d.rptNo }} · 密级：内部 · 随预案 V{{ d.plan.ver }} 版本归档</div>
             <div class="rpt-title">《{{ d.plan.name }}》V{{ d.plan.ver }} 仿真校验报告</div>
-            <div class="rpt-no rpt-time">校验时间 2026-08-27 15:20 · 校核断面：{{ d.plan.mode }} · 引擎 pandapower（牛拉法）</div>
           </div>
           <div class="rpt-verdict" :class="d.verdict === 'pass' ? 'ok' : (d.verdict === 'fail' ? 'fail' : '')">{{ d.verdictText }}</div>
         </div>
@@ -67,7 +66,6 @@
         <!-- 底部操作（9-04 决议：报告不出 Word） -->
         <div class="pt-card pt-corner acc-green rpt-foot">
           <i class="c1"></i><i class="c2"></i>
-          报告随预案版本归档，可作为审批依据与演练复盘材料
           <div class="foot-btns">
             <el-button size="small" type="warning" @click="toEdit">退回修订</el-button>
             <el-button size="small" type="primary" :loading="submitting" :disabled="submitting" @click="toAudit">通过并送审批</el-button>

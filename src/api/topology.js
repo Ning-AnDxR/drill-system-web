@@ -1,12 +1,55 @@
 import request from './request'
 
+const TOPOLOGY_CACHE_KEY = 'dx-topology-cache-v3'
+const TOPOLOGY_CACHE_TTL = 60_000
+let topologyCache = null
+
 // 查询语句由后端统一维护，页面只请求默认拓扑数据。
-export async function getTopologyGraph(signal) {
+export async function getTopologyGraph(signal, { fresh = false } = {}) {
+  const cached = fresh ? null : readCachedTopology()
+  if (cached) {
+    return cached
+  }
   const result = await request.post('/topology/generate-default', null, {
     signal,
-    timeout: 120000
+    timeout: 120000,
+    params: { fresh: Boolean(fresh) }
   })
-  return adaptTopologyData(result)
+  const data = adaptTopologyData(result)
+  writeCachedTopology(data)
+  return data
+}
+
+function readCachedTopology() {
+  const now = Date.now()
+  if (topologyCache && now - topologyCache.at < TOPOLOGY_CACHE_TTL) {
+    return topologyCache.data
+  }
+  if (typeof window === 'undefined') {
+    return null
+  }
+  try {
+    const cached = JSON.parse(window.sessionStorage.getItem(TOPOLOGY_CACHE_KEY) || 'null')
+    if (cached?.data && now - Number(cached.at || 0) < TOPOLOGY_CACHE_TTL) {
+      topologyCache = cached
+      return cached.data
+    }
+  } catch {
+    window.sessionStorage.removeItem(TOPOLOGY_CACHE_KEY)
+  }
+  return null
+}
+
+function writeCachedTopology(data) {
+  topologyCache = { at: Date.now(), data }
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    window.sessionStorage.setItem(TOPOLOGY_CACHE_KEY, JSON.stringify(topologyCache))
+  } catch {
+    // Session storage can be unavailable or full; the in-memory cache still works.
+  }
 }
 
 /**
@@ -44,7 +87,9 @@ function adaptTopologyData(raw) {
         id: node.id,
         name,
         voltageKv,
-        voltageCode: formatVoltageCode(node.voltage, voltageKv)
+        voltageCode: formatVoltageCode(node.voltage, voltageKv),
+        layoutX: numberOrNull(node.layoutX),
+        layoutY: numberOrNull(node.layoutY)
       })
     }
   })
@@ -92,6 +137,11 @@ function adaptTopologyData(raw) {
   }
 }
 
+function numberOrNull(value) {
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
 // 电压等级形如 "330"、"330kV"、"交流500千伏"，取其中的数字
 function parseVoltage(value) {
   const match = String(value ?? '').match(/\d+(?:\.\d+)?/)
@@ -105,3 +155,6 @@ function formatVoltageCode(value, voltageKv) {
   }
   return voltageKv ? `${voltageKv}kV` : '未知'
 }
+
+
+

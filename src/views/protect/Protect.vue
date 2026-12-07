@@ -48,7 +48,7 @@
     <!-- 台账主表 -->
     <div class="pt-card pt-corner acc-cyan pt-fill main-table">
       <i class="c1"></i><i class="c2"></i>
-      <div class="pt-card-title">保护配置台账<em class="t-sub">继电保护定值 / 投退 / 校核全景 · 支持 Excel 模板批量导入维护</em></div>
+      <div class="pt-card-title">保护配置台账</div>
       <div class="toolbar">
         <el-button type="primary" size="small" @click="openCreate">新增</el-button>
         <el-button size="small" @click="dlTemplate">下载模板</el-button>

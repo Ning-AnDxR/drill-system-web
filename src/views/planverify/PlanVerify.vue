@@ -25,7 +25,6 @@
         <span class="vc-status" :class="phaseCls">
           {{ verifyStatusText }}</span>
         <span class="tb-chip" :class="verifyModeClass">{{ verifyModeLabel }}</span>
-        <span class="tb-note">断面：{{ curPlan ? curPlan.mode : '未选择预案' }} · {{ verifyEngineLabel }}</span>
         <div class="tb-right">
           <el-button class="run-btn" size="small" :loading="phase === 1 || verifyLoading" :disabled="phase === 1 || verifyLoading || !curPlan" @click="run">
             {{ runButtonText }}
@@ -37,9 +36,6 @@
           {{ sessionMode ? '服务端推演' : '仿真界面演示' }} · {{ steps.length }} 步
         </span>
         <span v-if="elapsed > 0" class="tb-chip ok">{{ elapsed }}s</span>
-        <span class="tb-note">
-          {{ sessionMode ? userLabel + ' · 逐步实算并保存快照' : '交互展示模式 · 不依赖仿真服务' }}
-        </span>
         <div class="tb-right legend">
           带电<span class="lg ok">●</span>　失压<span class="lg dead">●</span>　故障<span class="lg fault">●</span>　检修<span class="lg warn">●</span>　热备<span class="lg off">●</span>
         </div>
@@ -52,7 +48,7 @@
         <div class="vcol">
           <div class="pt-card pt-corner acc-blue pt-fill">
             <i class="c1"></i><i class="c2"></i>
-            <div class="pt-card-title">静态合规校验<span class="t-sub">（调度安规 · 操作票规则）</span></div>
+            <div class="pt-card-title">静态合规校验</div>
             <div class="pt-scroll pt-grow">
               <template v-if="phase === 2">
                 <div v-for="(r, i) in res.rules.slice(0, staticN)" :key="r.name" class="rule-item fade-in" :class="{ warn: !r.ok }" :style="{ animationDelay: i * 0.12 + 's' }">
@@ -61,9 +57,7 @@
                   <span class="rule-desc">{{ r.desc }}</span>
                 </div>
               </template>
-              <div v-else class="ph">
-                等待开始校核<br>静态规则将逐条自动校验（断路器/刀闸操作顺序、断面核校等 {{ res.rules.length || 6 }} 条规则）
-              </div>
+              <div v-else class="ph">等待开始校核</div>
             </div>
           </div>
           <div class="concl fade-in" v-if="phase === 2" :class="res.verdict === 'pass' ? 'concl-ok' : (res.verdict === 'fail' ? 'concl-fail' : '')">
@@ -75,7 +69,7 @@
 
         <div class="pt-card pt-corner acc-cyan pt-fill sim-table">
           <i class="c1"></i><i class="c2"></i>
-          <div class="pt-card-title">逐步骤潮流仿真<span class="t-sub">（{{ res.sim.length }} 步 · 点击行首箭头展开电气量明细）</span></div>
+          <div class="pt-card-title">逐步骤潮流仿真</div>
           <template v-if="phase === 2">
             <el-table :data="res.sim.slice(0, simN)" size="small" height="100%" :row-class-name="rowCls" class="fade-in tbl-grow">
               <el-table-column type="expand">
@@ -127,9 +121,7 @@
               </el-table-column>
             </el-table>
           </template>
-          <div v-else class="ph grow">
-            逐步骤潮流仿真尚未开始<br>将按预案处置步骤逐步执行：潮流计算 → 负载率 / 电压越限检查 → 越限定位
-          </div>
+          <div v-else class="ph grow">逐步骤潮流仿真尚未开始</div>
         </div>
       </div>
 
@@ -145,7 +137,7 @@
         </template>
         <template v-else>
           <el-icon style="color:var(--pt-main)"><InfoFilled /></el-icon>
-          <span>校核通过后可切换「推演视图」进行全流程演练；校核报告随版本归档</span>
+          <span>等待开始校核</span>
         </template>
       </div>
     </template>
@@ -155,7 +147,7 @@
       <div class="main-row">
         <div class="pt-card pt-corner acc-blue pt-fill topo-card">
           <i class="c1"></i><i class="c2"></i>
-          <div class="pt-card-title">定西电网 · {{ topoTitle }}<span v-if="sessionMode && sess && !replayOn" class="pv-live">pandapower 实算</span><span v-if="replayOn" class="pv-live" style="color:#9dffd8;border-color:rgba(0,255,157,.5);margin-left:6px">复 盘</span><em class="t-sub2">{{ step >= 0 ? snap.title : '等待演练开始' }}</em></div>
+          <div class="pt-card-title">定西电网 · {{ topoTitle }}<span v-if="sessionMode && sess && !replayOn" class="pv-live">pandapower 实算</span><span v-if="replayOn" class="pv-live" style="color:#9dffd8;border-color:rgba(0,255,157,.5);margin-left:6px">复 盘</span></div>
           <div class="topo-svg-box">
             <div class="alarm-banner" v-if="step >= 0 && snap.banner">{{ snap.banner }}</div>
             <div v-for="(f, fi) in step >= 0 ? (snap.floats || []) : []" :key="fi"
@@ -182,7 +174,7 @@
             <div class="intro-mask" v-if="step < 0 && !(sessionMode && replayOn)">
               <el-icon style="font-size:44px;color:rgba(0,212,255,.55)"><VideoCamera /></el-icon>
               <div class="intro-t">{{ introTitle }}</div>
-              <div class="intro-s">{{ sessionMode ? '服务端逐步实算 · 快照落库 · 支持历史复盘' : '本地演示快照 · 拓扑动态着色 · 不保存记录' }}</div>
+              <div class="intro-s">{{ sessionMode ? '服务端逐步实算' : '本地演示快照' }}</div>
               <button class="start-btn" @click="sessionMode && !replayOn ? startDrill() : next()" :disabled="sessBusy || !steps.length">
                 {{ sessBusy ? '正在创建演练…' : startButtonText }}
               </button>
@@ -225,9 +217,7 @@
             <i class="c1"></i><i class="c2"></i>
             <el-button size="small" :disabled="step < 0 || sessBusy" @click="step--; showSum = false"><el-icon><Back /></el-icon>&nbsp;上一步</el-button>
             <el-button size="small" type="primary" :disabled="step >= steps.length - 1 || (sessionMode && (!sess || sess.finished)) || sessBusy" @click="next"><el-icon><Right /></el-icon>&nbsp;下一步</el-button>
-            <el-button size="small" :type="playing ? 'warning' : 'success'" :disabled="sessBusy || (sessionMode && !sess)" @click="togglePlay">
-              <el-icon><component :is="playing ? VideoPause : VideoPlay" /></el-icon>&nbsp;{{ playing ? '暂停' : '连续播放' }}
-            </el-button>
+            
             <el-button size="small" @click="resetDrill"><el-icon><RefreshLeft /></el-icon>&nbsp;重置</el-button>
             <template v-if="sessionMode">
               <el-select v-model="historySel" size="small" placeholder="复盘历史" style="width:170px"
@@ -236,12 +226,7 @@
               </el-select>
               <el-button v-if="replayOn" size="small" type="success" plain @click="exitReplay">退出复盘</el-button>
             </template>
-            <el-radio-group v-model="speed" size="small" style="margin-left:auto">
-              <el-radio-button label="0.5">0.5x</el-radio-button>
-              <el-radio-button label="1">1x</el-radio-button>
-              <el-radio-button label="2">2x</el-radio-button>
-            </el-radio-group>
-          </div>
+            </div>
 
           <div class="pt-card pt-corner acc-amber pt-fill desc-card">
             <i class="c1"></i><i class="c2"></i>
@@ -296,9 +281,9 @@
 
 <!-- P9 预案验证（原型 plan-verify.html 移植：校核+推演双视图同源数据；主线 YJ-2026-0131） -->
 <script setup>
-import { Back, CircleCheckFilled, CircleCloseFilled, DataAnalysis, Document, InfoFilled, PieChart, RefreshLeft, Right, VideoCamera, VideoPause, VideoPlay, WarningFilled } from '@element-plus/icons-vue'
+import { Back, CircleCheckFilled, CircleCloseFilled, DataAnalysis, Document, InfoFilled, PieChart, RefreshLeft, Right, VideoCamera, VideoPlay, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { planVerifySummary } from '../../api/plan'
 import { drillStart, drillNext, drillFinish, drillHistory, drillReplay } from '../../api/drill'
@@ -433,7 +418,7 @@ const MAIN_STEPS = [
 
 const V_TEXT = { cond: '有条件通过', pass: '全部通过', fail: '未通过' }
 
-const d = ref(null)
+const d = shallowRef(null)
 const failed = ref(false)
 const view = ref('verify')
 const planNo = ref(MAIN_PLAN)
@@ -448,13 +433,9 @@ const verifyLoading = ref(false)
 const verifyError = ref('')
 const step = ref(-1)
 const showSum = ref(false)
-const playing = ref(false)
-const speed = ref('1')
 const t0 = ref(0)
 const elapsed = ref(0)
 const touched = ref([])
-let timer = null
-let tick = null
 let ruleTimer = null
 let simTimer = null
 let autoRunTimer = null
@@ -476,7 +457,6 @@ const historySel = ref('')
 const replayOn = ref(false)
 
 const curPlan = computed(() => (d.value ? d.value.plans.filter(p => p.no === planNo.value)[0] || d.value.plans[0] : null))
-const userLabel = computed(() => userStore.realName || userStore.username || '当前用户')
 
 function shortDev(name) {
   return name.replace(/故障处置预案$/, '').replace(/处置预案$/, '').replace(/专项预案$/, '').replace(/预案$/, '')
@@ -663,7 +643,6 @@ async function loadRun() {
 const verdictText = computed(() => V_TEXT[res.value.verdict] || '待确认')
 const verifyModeLabel = computed(() => '仿真界面演示')
 const verifyModeClass = computed(() => 'demo')
-const verifyEngineLabel = computed(() => '交互演示数据')
 const verifyStatusText = computed(() => {
   if (phase.value === 0) return '待演示'
   if (phase.value === 1) return '校核计算中…'
@@ -744,7 +723,6 @@ const shownVolts = BUS_KEYS
 
 function onStepChange(v) {
   if (v >= 0 && touched.value.indexOf(v) < 0) touched.value.push(v)
-  if (v === steps.value.length - 1 && playing.value) stopPlay()
   if (v === steps.value.length - 1 && !sessionMode.value) showSum.value = true
   if (v >= 0 && t0.value === 0) t0.value = Date.now()
   if (v >= 0) elapsed.value = Math.round((Date.now() - t0.value) / 1000)
@@ -752,7 +730,7 @@ function onStepChange(v) {
 watch(step, onStepChange)
 watch(view, nextView => {
   if (nextView === 'verify') {
-    stopPlay()
+    // 连续播放已取消。
   } else if (phase.value === 1) {
     clearRunTimers()
     phase.value = 0
@@ -793,7 +771,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
-  stopPlay()
   clearRunTimers()
 })
 
@@ -893,30 +870,9 @@ function next() {
   if (sessionMode.value) { nextSession(); return }
   if (step.value < steps.value.length - 1) {
     step.value++
-    if (step.value === steps.value.length - 1) stopPlay()
-  }
-}
-function togglePlay() { playing.value ? stopPlay() : startPlay() }
-function startPlay() {
-  if (sessBusy.value) return
-  if (sessionMode.value && !sess.value) {
-    ElMessage.info('请先开始演练')
-    return
-  }
-  if (step.value >= steps.value.length - 1) step.value = -1
-  playing.value = true
-  showSum.value = false
-  if (t0.value === 0) t0.value = Date.now()
-  timer = setInterval(next, 2600 / speed.value)
-  tick = setInterval(() => { elapsed.value = Math.round((Date.now() - t0.value) / 1000) }, 1000)
-}
-function stopPlay() {
-  playing.value = false
-  clearInterval(timer); clearInterval(tick)
-  if (t0.value) elapsed.value = Math.round((Date.now() - t0.value) / 1000)
+    }
 }
 function resetDrill() {
-  stopPlay()
   sess.value = null
   sessError.value = ''
   replayOn.value = false; historySel.value = ''
@@ -954,7 +910,6 @@ async function startDrill() {
 async function nextSession(branch) {
   if (!sess.value || sessBusy.value || sess.value.finished) return
   if (step.value === 4 && !branch) {
-    stopPlay()
     ElMessage.info('强送电为分支分叉点：请点击步骤 ⑥（成功）或 ⑦（不成功）选择结局')
     return
   }
@@ -963,7 +918,6 @@ async function nextSession(branch) {
     const r = await drillNext(sess.value.id, branch || undefined)
     applySnap(r.snapshot)
   } catch (e) {
-    stopPlay()
     sessError.value = friendlyError(e, '演练步骤推进失败')
     if (!e?.response) ElMessage.error(sessError.value)
   } finally {
@@ -1006,7 +960,6 @@ async function onReplay(id) {
     replayOn.value = true
     step.value = path.length ? path[0] : -1
     showSum.value = false
-    stopPlay()
     ElMessage.success('已载入历史演练快照（复盘模式 · 不重算）')
   } catch (e) {
     sessError.value = friendlyError(e, '载入历史会话失败')
@@ -1037,3 +990,4 @@ function goRevise() {
 </script>
 
 <style scoped src="./plan-verify.css" />
+

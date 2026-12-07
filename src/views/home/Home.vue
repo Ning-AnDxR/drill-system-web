@@ -77,7 +77,7 @@
           <span><i style="background:#00ffe1;box-shadow:0 0 6px #00ffe1"></i>潮流飞线（330/110kV）</span>
         </div>
         <div class="flow-wrap">
-          <MapFlow3d :stations="d.mapStations" :lines="d.mapLines" />
+          <MapFlow3d v-if="mapReady" :stations="d.mapStations" :lines="d.mapLines" />
         </div>
       </div>
 
@@ -118,23 +118,27 @@
 import * as echarts from 'echarts/core'
 import { LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
+import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
 import { Bell, Clock, DataAnalysis, Document, EditPen, FolderOpened, Share, VideoPlay, Warning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { homeSummary } from '../../api/home'
 import { useUserStore } from '../../stores/user'
-echarts.use([PieChart, LineChart, TooltipComponent, LegendComponent, GridComponent, CanvasRenderer])
+echarts.use([PieChart, LineChart, TooltipComponent, LegendComponent, GridComponent, CanvasRenderer, SVGRenderer])
 
 const MapFlow3d = defineAsyncComponent(() => import('./MapFlow3d.vue'))
 
 const router = useRouter()
 const store = useUserStore()
 
-const d = ref(null)
+const d = shallowRef(null)
 const failed = ref(false)
 const stats = ref([])
+const mapReady = ref(false)
+let monthlyChartTimer = 0
+let distChartTimer = 0
+let mapDeferTimer = 0
 const distEl = ref(null)
 const monthEl = ref(null)
 let distChart = null
@@ -178,22 +182,50 @@ watch(d, v => {
   stats.value = (v.stats || []).map(s => ({ ...s, target: s.value, show: 0, icon: STAT_ICONS[s.key] || Share }))
   nextTick(() => {
     if (unmounted) return
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const chartDelay = reducedMotion ? 0 : 360
+    const monthlyDelay = chartDelay + 320
+    const mapDelay = reducedMotion ? 500 : 1250
+
+    // 统计卡数字先动；2D 图错峰初始化，3D 地图放到图表入场后，
+    // 避免 ECharts、echarts-gl、CSS 动画和 Vue 更新在同一帧争抢主线程。
     stats.value.forEach(countUp)
-    initDist(v)
-    initMonthly(v)
+    distChartTimer = window.setTimeout(() => {
+      if (!unmounted) initDist(v)
+    }, chartDelay)
+    monthlyChartTimer = window.setTimeout(() => {
+      if (!unmounted) initMonthly(v)
+    }, monthlyDelay)
+    mapDeferTimer = window.setTimeout(() => {
+      if (!unmounted) mapReady.value = true
+    }, mapDelay)
   })
 })
 
 onBeforeUnmount(() => {
   unmounted = true
-  window.removeEventListener('resize', onResize)
+  clearTimeout(chartResizeTimer)
+  chartResizeTimer = 0
+  clearTimeout(distChartTimer)
+  distChartTimer = 0
+  clearTimeout(monthlyChartTimer)
+  monthlyChartTimer = 0
+  clearTimeout(mapDeferTimer)
+  mapDeferTimer = 0
+  mapReady.value = false
+  window.removeEventListener('resize', scheduleChartResize)
   if (distChart) { distChart.dispose(); distChart = null }
   if (monthChart) { monthChart.dispose(); monthChart = null }
 })
 
+let chartResizeTimer = 0
 function onResize() {
   distChart && distChart.resize()
   monthChart && monthChart.resize()
+}
+function scheduleChartResize() {
+  clearTimeout(chartResizeTimer)
+  chartResizeTimer = window.setTimeout(onResize, 100)
 }
 
 /* 数字缓动（index.html 264~272 平移）：三次缓出，1300ms */
@@ -203,7 +235,7 @@ function countUp(s) {
     return
   }
   let start = null
-  const dur = 650
+  const dur = 320
   function frame(ts) {
     if (!start) start = ts
     const p = Math.min((ts - start) / dur, 1)
@@ -217,10 +249,14 @@ function countUp(s) {
 /* ---- 预案产出分布：按 PLAN_INFO 实际类型动态统计 ---- */
 function initDist(v) {
   if (!distEl.value) return
-  distChart = echarts.init(distEl.value)
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  distChart = echarts.init(distEl.value, null, { renderer: 'svg', useDirtyRect: true })
   const keys = Object.keys(v.planDist || {})
   const total = keys.reduce((sum, key) => sum + Number(v.planDist[key] || 0), 0)
   distChart.setOption({
+    animation: !reducedMotion,
+    animationDuration: 240,
+    animationEasing: 'cubicOut',
     tooltip: {
       trigger: 'item',
       formatter: '{b}<br/>{c} 份 · {d}%',
@@ -233,8 +269,11 @@ function initDist(v) {
       type: 'pie', radius: ['44%', '68%'], center: ['50%', '44%'],
       label: { show: false },
       itemStyle: { borderColor: '#071427', borderWidth: 3, borderRadius: 2 },
-      emphasis: { scaleSize: 6 },
-      animationDuration: 620,
+      emphasis: { scaleSize: 4 },
+      animationDuration: 240,
+      animationEasing: 'cubicOut',
+      animationDurationUpdate: 0,
+      progressive: 200,
       data: keys.map((k, i) => {
         const color = PLAN_DIST_COLORS[i % PLAN_DIST_COLORS.length]
         return {
@@ -242,14 +281,14 @@ function initDist(v) {
           value: v.planDist[k],
           itemStyle: {
             color,
-            shadowBlur: 15,
-            shadowColor: rgbaColor(color, .5),
+            shadowBlur: 12,
+            shadowColor: rgbaColor(color, .38),
             shadowOffsetY: 1
           },
           emphasis: {
             itemStyle: {
-              shadowBlur: 27,
-              shadowColor: rgbaColor(color, .76),
+              shadowBlur: 20,
+              shadowColor: rgbaColor(color, .58),
               shadowOffsetY: 2
             }
           }
@@ -260,27 +299,44 @@ function initDist(v) {
       label: { show: true, position: 'center', formatter: total + '\n总数', fontSize: 15, fontWeight: 'bold', color: '#eaf6ff', lineHeight: 20 }
     }]
   })
-  window.addEventListener('resize', onResize)
+  window.addEventListener('resize', scheduleChartResize)
 }
 
 /* ---- 月度编制量 渐变面积线（index.html initMonthly 平移） ---- */
 function initMonthly(v) {
   if (!monthEl.value) return
-  monthChart = echarts.init(monthEl.value)
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  monthChart = echarts.init(monthEl.value, null, { renderer: 'svg', useDirtyRect: true })
   monthChart.setOption({
+    animation: !reducedMotion,
+    animationDuration: 260,
+    animationEasing: 'linear',
     grid: { left: 36, right: 14, top: 22, bottom: 24 },
     tooltip: { trigger: 'axis', backgroundColor: '#0b1c3c', borderColor: 'rgba(0,212,255,.4)', textStyle: { color: '#dcecff' } },
     xAxis: { type: 'category', boundaryGap: false, data: (v.monthly || []).map(x => x.m), axisLine: { lineStyle: { color: 'rgba(0,212,255,.3)' } }, axisLabel: { color: '#8fa8c9', fontSize: 10 } },
     yAxis: { type: 'value', splitLine: { lineStyle: { color: 'rgba(0,212,255,.1)' } }, axisLabel: { color: '#8fa8c9' } },
     series: [{
-      type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+      type: 'line',
+      smooth: true,
+      showSymbol: false,
+      symbolSize: 5,
+      sampling: 'lttb',
       data: (v.monthly || []).map(x => x.v),
-      lineStyle: { color: '#00ff9d', width: 2.5, shadowColor: '#00ff9d', shadowBlur: 14 },
+      lineStyle: {
+        color: '#00ff9d',
+        width: 2.2,
+        shadowColor: 'rgba(0, 255, 157, .32)',
+        shadowBlur: 8,
+        shadowOffsetY: 1
+      },
       itemStyle: { color: '#00ff9d', borderColor: '#060d1f', borderWidth: 2 },
-      areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [
-        { offset: 0, color: 'rgba(0,255,157,.42)' }, { offset: 1, color: 'rgba(0,255,157,0)' }
+      areaStyle: { opacity: .82, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [
+        { offset: 0, color: 'rgba(0,255,157,.34)' }, { offset: 1, color: 'rgba(0,255,157,0)' }
       ] } },
-      animationDuration: 700
+      animationDuration: 260,
+      animationEasing: 'linear',
+      animationDurationUpdate: 0,
+      progressive: 200
     }]
   })
 }
@@ -509,3 +565,8 @@ function goWarn(w) {
   .stat-card,.stat-icon-wrap::before,.stat-num{transition:none}
 }
 </style>
+
+
+
+
+

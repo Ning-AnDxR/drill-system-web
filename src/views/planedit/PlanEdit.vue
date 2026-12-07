@@ -171,14 +171,8 @@
             </div>
             <div class="net-note">
               <el-icon style="vertical-align:-2px"><InfoFilled /></el-icon>
-              <template v-if="d.figure?.source === 'MODEL_TOPO_MAPPED'">
-                按全网拓扑生成 · 测试映射：{{ d.figure.mappingFrom }} → {{ d.figure.mappedStation }}；
-              </template>
-              <template v-else>
-                当前为临时拓扑回退图；
-              </template>
-              可在
-              <a class="chg" @click="router.push('/topology')">全网拓扑</a> / <a class="chg" @click="router.push('/station')">厂站接线图</a> 中查看详细模型。
+              查看
+              <a class="chg" @click="router.push('/topology')">全网拓扑</a> / <a class="chg" @click="router.push('/station')">厂站接线图</a>。
             </div>
           </div>
         </template>
@@ -292,7 +286,6 @@
       <div class="pv-top">
         <el-icon style="font-size:18px;color:#7dffc4"><Document /></el-icon>
         <span class="pv-t">预案预览</span>
-        <span class="pv-sub">与"导出 Word"同版式 · 内容随编制实时更新</span>
         <el-button size="small" style="margin-left:auto" @click="preview = false">关闭预览</el-button>
       </div>
       <div class="pv-scroll">
@@ -600,7 +593,7 @@ async function submit() {
   }
   try {
     await ElMessageBox.confirm(
-      '预案编制完成度 ' + donePct.value + '%。提交后预案进入待审批状态，由方式专责进行审批。确认提交？',
+      '预案编制完成度 ' + donePct.value + '%。提交后预案进入待审批状态，由方式专责或管理员进行审批。确认提交？',
       '提交审批',
       { confirmButtonText: '提交送审', cancelButtonText: '继续编辑', type: 'info' }
     )

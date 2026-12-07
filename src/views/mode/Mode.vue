@@ -8,7 +8,6 @@
         <span class="base-name">● 当前执行基准：正常方式</span>
         <span class="base-sub">{{ d.base.desc }}</span>
         <span class="base-sub">叠加检修 <b class="b-amber">{{ d.base.mntCount }}</b></span>
-        <span class="base-sub base-right">检修方式的差异清单相对该基准生成</span>
       </div>
 
       <!-- 检修方式工作视图卡 -->
@@ -36,7 +35,6 @@
         <span class="todo-item" v-for="t in d.todos" :key="t.txt" @click="jumpTodo(t)">
           <el-icon><component :is="t.icon === 'refresh' ? RefreshLeft : WarningFilled" /></el-icon>{{ t.txt }}
         </span>
-        <span class="todo-right">同一故障在不同方式下后果不同，预案按方式成套编制</span>
       </div>
 
       <!-- 检修方式（OMS 检修计划台账） -->
@@ -121,7 +119,6 @@
                 <span class="plan-empty-dot"></span>
                 <div>
                   <b>暂无关联预案</b>
-                  <small>检修前需补充针对性处置预案</small>
                 </div>
               </div>
               <div v-else class="pt-scroll plan-scroll">
@@ -158,21 +155,37 @@
 <script setup>
 import { Bell, DataAnalysis, Document, EditPen, RefreshLeft, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { modeSummary } from '../../api/plan'
 
 const router = useRouter()
 
-const d = ref(null)
+const d = shallowRef(null)
 const failed = ref(false)
 const selMnt = ref('')
 const mntTbl = ref(null)
 
-const curMnt = computed(() => (d.value ? d.value.mnt.filter(m => m.ticket === selMnt.value)[0] : null))
-const mntPending = computed(() => (d.value ? d.value.mnt.filter(m => m.timePhase === 'FUTURE').length : 0))
-const mntNoPlan = computed(() => (d.value ? d.value.mnt.filter(m => String(m.status || '').includes('未编预案')).length : 0))
-const mntChanged = computed(() => (d.value ? d.value.mnt.filter(m => String(m.status || '').includes('需重校')).length : 0))
+const mntByTicket = computed(() => new Map(
+  (d.value?.mnt || []).map(mnt => [mnt.ticket, mnt])
+))
+const mntSummary = computed(() => {
+  const rows = d.value?.mnt || []
+  let pending = 0
+  let noPlan = 0
+  let changed = 0
+  rows.forEach((mnt) => {
+    if (mnt.timePhase === 'FUTURE') pending += 1
+    const status = String(mnt.status || '')
+    if (status.includes('未编预案')) noPlan += 1
+    if (status.includes('需重校')) changed += 1
+  })
+  return { pending, noPlan, changed }
+})
+const curMnt = computed(() => mntByTicket.value.get(selMnt.value) || null)
+const mntPending = computed(() => mntSummary.value.pending)
+const mntNoPlan = computed(() => mntSummary.value.noPlan)
+const mntChanged = computed(() => mntSummary.value.changed)
 
 onMounted(async () => {
   try {
@@ -186,7 +199,7 @@ onMounted(async () => {
 
 function syncRow() {
   if (mntTbl.value && d.value) {
-    mntTbl.value.setCurrentRow(d.value.mnt.filter(m => m.ticket === selMnt.value)[0] || null)
+    mntTbl.value.setCurrentRow(mntByTicket.value.get(selMnt.value) || null)
   }
 }
 
@@ -366,3 +379,5 @@ function simPlan(row) {
   .todo-right { display: none; }
 }
 </style>
+
+

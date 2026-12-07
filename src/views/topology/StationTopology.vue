@@ -438,7 +438,6 @@ onBeforeUnmount(() => {
       <div class="focus-page-head">
         <div class="pt-card-title">
           单站拓扑
-          <em class="t-sub">以变电站为中心的关系视图 · 支持关系深度与中心站切换</em>
         </div>
         <button type="button" class="focus-back" @click="backToOverview">
           <el-icon><Back /></el-icon>

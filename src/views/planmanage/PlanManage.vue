@@ -51,7 +51,7 @@
     <!-- 主表 -->
     <div class="pt-card pt-corner acc-cyan pt-fill main-table">
       <i class="c1"></i><i class="c2"></i>
-      <div class="pt-card-title">预案全流程台账<em class="t-sub">编制 → 审批 → 发布 → 归档 · 一次审批（方式专责互审，编制人≠审批人）· 审核意见全程留痕</em></div>
+      <div class="pt-card-title">预案全流程台账</div>
       <div class="tbl-grow">
         <el-table
           ref="tableRef"
@@ -137,7 +137,7 @@
     <el-dialog v-model="dlgAudit" width="470px" :title="'预案审批 — ' + (auditRow ? auditRow.name : '')" v-if="dlgAudit">
       <template v-if="auditRow">
         <div class="aud-name">{{ auditRow.name }} V{{ auditRow.ver }}</div>
-        <div class="aud-meta">编制人：{{ auditRow.owner || '未记录' }} · 审批人：方式专责（互审）</div>
+        <div class="aud-meta">编制人：{{ auditRow.owner || '未记录' }} · 审批人：方式专责或系统管理员</div>
         <div class="aud-conc">校验结论：{{ auditRow.fail ? '仿真校核未通过（不可审批通过）' : '仿真校核通过' }}</div>
         <el-radio-group v-model="auditPass">
           <div style="margin-bottom:12px"><el-radio :label="true">通过（发布入在管预案库，开始有效期计时）</el-radio></div>
@@ -234,7 +234,7 @@
 <script setup>
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, Delete, Document, Download, Loading, MoreFilled, Upload, VideoPlay } from '@element-plus/icons-vue'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GooeyDeleteConfirm from '../../components/GooeyDeleteConfirm.vue'
 import { auditPlan, deletePlan, deletePlanBatch, downloadBlob, exportPlanWord, importPlans, planManageSummary, previewPlanImport } from '../../api/plan'
@@ -245,11 +245,13 @@ const route = useRoute()
 const STATUS_ORDER = ['编制中', '待审批', '已发布', '已归档']
 const ST_CLS = { 编制中: 'edit', 待审批: 'first', 已发布: 'pub', 已归档: 'arch' }
 
-const d = ref(null)
+const d = shallowRef(null)
 const failed = ref(false)
 const fType = ref('')
 const fStatus = ref('')
 const kw = ref('')
+const activeKw = ref('')
+let keywordFilterTimer = 0
 const dlgAudit = ref(false)
 const auditRow = ref(null)
 const auditPass = ref(true)
@@ -276,7 +278,7 @@ const IMPORT_TYPES = ['日常故障', '检修', '典型事故处置', '专项预
 const rows = computed(() => (d.value ? d.value.plans.filter(p =>
   (!fType.value || p.type === fType.value) &&
   (!fStatus.value || p.status === fStatus.value) &&
-  (!kw.value.trim() || p.name.indexOf(kw.value.trim()) !== -1)) : []))
+  (!activeKw.value.trim() || p.name.indexOf(activeKw.value.trim()) !== -1)) : []))
 const typeOptions = computed(() => [...new Set(
   (d.value?.plans || []).map(plan => plan.type).filter(Boolean)
 )].sort((a, b) => a.localeCompare(b, 'zh-CN')))
@@ -294,8 +296,19 @@ const importWarnings = computed(() => [...new Set(
   importRows.value.map(row => row.parseWarning).filter(Boolean)
 )])
 
-watch([fType, fStatus, kw], () => {
+// 关键字过滤延迟 250ms，避免每个输入字符都触发整表筛选和重渲染。
+watch(kw, (value) => {
+  clearTimeout(keywordFilterTimer)
+  keywordFilterTimer = window.setTimeout(() => {
+    activeKw.value = value
+  }, 250)
+})
+watch([fType, fStatus, activeKw], () => {
   nextTick(() => tableRef.value?.clearSelection())
+})
+onBeforeUnmount(() => {
+  clearTimeout(keywordFilterTimer)
+  keywordFilterTimer = 0
 })
 
 onMounted(async () => {
@@ -315,6 +328,7 @@ async function focusIncomingPlan() {
   fType.value = ''
   fStatus.value = ''
   kw.value = ''
+  activeKw.value = ''
   await nextTick()
   await nextTick()
   const index = rows.value.findIndex(item => item.id === planId)
@@ -682,3 +696,5 @@ function refreshPlansInBackground() {
 .tl-item b { color: #eaf6ff; font-weight: normal; }
 .tl-note { color: var(--pt-text2); }
 </style>
+
+

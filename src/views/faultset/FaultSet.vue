@@ -15,12 +15,11 @@
         <div>
           <div class="ps-label">高风险故障</div>
           <div class="ps-num amber">{{ d.highCount }}</div>
-          <div class="ps-sub">N-1 越限 · 需优先编制处置预案</div>
         </div>
       </div>
       <div class="pt-card pt-corner acc-cyan gen-btn-card">
         <i class="c1"></i><i class="c2"></i>
-        <el-button class="gen-btn" @click="openWiz"><el-icon><MagicStick /></el-icon>&nbsp;新建预想故障</el-button>
+        <el-button class="gen-btn" :loading="auxLoading" :disabled="auxLoading" @click="openWiz"><el-icon><MagicStick /></el-icon>&nbsp;新建预想故障</el-button>
       </div>
     </div>
 
@@ -28,7 +27,7 @@
     <div class="pt-card pt-corner acc-blue pt-fill tbl-card">
       <i class="c1"></i><i class="c2"></i>
       <div class="tbl-head">
-        <div class="pt-card-title">预想故障清单<em class="t-sub">人工编制 · N-1 校核状态</em></div>
+        <div class="pt-card-title">预想故障清单</div>
         <div class="tbl-filters">
           <GooeyDeleteConfirm
             v-if="selectedRows.length"
@@ -154,7 +153,7 @@
       </template>
       <template v-else>
         <el-icon style="color:var(--pt-main)"><InfoFilled /></el-icon>
-        <span class="sel-mode">点击选择一行预想故障，可将故障要素携带至"预案编制"页自动生成预案草稿</span>
+        <span class="sel-mode">未选择预想故障</span>
       </template>
     </div>
 
@@ -227,7 +226,7 @@
           </div>
           <div class="dev-tree">
             <el-tree :data="tree" show-checkbox node-key="k" :filter-node-method="filterTreeNode"
-              :props="{ children: 'children', label: 'label' }" default-expand-all ref="treeRef"
+              :props="{ children: 'children', label: 'label' }" ref="treeRef"
               @check="handleTreeCheck" />
           </div>
           <div v-if="pickedLocation" class="picked-location">
@@ -255,7 +254,7 @@
 <script setup>
 import { EditPen, InfoFilled, Lock, MagicStick, Search, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GooeyDeleteConfirm from '../../components/GooeyDeleteConfirm.vue'
 import { createFaults, deleteFault, deleteFaults, faultSetSummary, modeSummary } from '../../api/plan'
@@ -286,13 +285,14 @@ const TYPE_CLS = {
 const RK_CLS = { 高: 'high', 中: 'mid', 低: 'low' }
 const PAGE_SIZE = 30
 
-const d = ref(null)
+const d = shallowRef(null)
 const failed = ref(false)
-const faults = ref([])
+const auxLoading = ref(false)
+const faults = shallowRef([])
 const fType = ref('ALL')
 const fRisk = ref('ALL')
 const page = ref(1)
-const cur = ref(null)
+const cur = shallowRef(null)
 const wiz = ref(false)
 const step = ref(0)
 const wzType = ref('线路故障')
@@ -300,22 +300,25 @@ const wzWeather = ref('晴')
 const wzPlanType = ref('日常故障')
 const wzMode = ref('正常方式')
 const wzLocked = ref(false)
-const tree = ref([])
+const tree = shallowRef([])
 const treeRef = ref(null)
 const treeSearch = ref('')
 const pickedLocation = ref('')
 const autoFocusLocationKey = ref('')
 const tableRef = ref(null)
-const modePlans = ref([])
+const modePlans = shallowRef([])
 const configuredTypes = ref([...FALLBACK_TYPES])
 const generating = ref(false)
 const deletingId = ref('')
 const deleteConfirmId = ref('')
-const selectedRows = ref([])
+const selectedRows = shallowRef([])
 const batchDeleting = ref(false)
 const batchDeleteOpen = ref(false)
 
 const deviceIndex = new Map()
+let treeBuilt = false
+let treeBuildIdleId = 0
+let treeBuildTimer = 0
 const batchDeleteMessage = computed(() => {
   const selected = selectedRows.value
   const ids = selected.slice(0, 3).map(row => row.id).join('、')
@@ -362,20 +365,44 @@ watch(rows, () => {
 watch(page, () => {
   nextTick(() => tableRef.value?.setScrollTop(0))
 })
-watch(treeSearch, value => treeRef.value?.filter(value || ''))
+let treeFilterTimer = 0
+watch(treeSearch, (value) => {
+  // 设备树较大，逐字符过滤会连续遍历全部节点；延迟 180ms 合并输入。
+  clearTimeout(treeFilterTimer)
+  treeFilterTimer = window.setTimeout(() => {
+    treeRef.value?.filter(value || '')
+  }, 180)
+})
+onBeforeUnmount(() => {
+  clearTimeout(treeFilterTimer)
+  treeFilterTimer = 0
+  cancelScheduledTreeBuild()
+})
 watch(step, value => {
-  if (value === 1) nextTick(focusSelectedTreeDevice)
+  if (value === 1) {
+    ensureTreeBuilt()
+    nextTick(focusSelectedTreeDevice)
+  }
 })
 
 onMounted(async () => {
   try {
-    const [summary, modeData, configs] = await Promise.all([
-      faultSetSummary(),
+    // 主清单先返回并渲染，向导辅助数据在后台继续加载。
+    const summary = await faultSetSummary()
+    d.value = summary
+    faults.value = d.value.faults
+    scheduleTreeBuild()
+  } catch (e) {
+    failed.value = true
+    return
+  }
+
+  auxLoading.value = true
+  try {
+    const [modeData, configs] = await Promise.all([
       modeSummary().catch(() => null),
       planConfigFaults().catch(() => [])
     ])
-    d.value = summary
-    faults.value = d.value.faults
     modePlans.value = modeData?.mnt || []
     const published = configs
       .filter(item => item.status === 'PUBLISHED')
@@ -383,10 +410,8 @@ onMounted(async () => {
       .filter(Boolean)
     if (published.length) configuredTypes.value = [...new Set(published)]
     wzType.value = wizardTypes.value[0] || ''
-    buildTree(d.value.stations, d.value.lines, d.value.buses, d.value.transformers)
-  } catch (e) {
-    failed.value = true
-    return
+  } finally {
+    auxLoading.value = false
   }
   /* P4 检修计划带入：人工编制——自动开向导并预填/锁定方式；dev=红点直达 */
   const tk = route.query.ticket
@@ -404,6 +429,36 @@ onMounted(async () => {
     wizardOpen(preset?.key || '')
   }
 })
+
+function scheduleTreeBuild() {
+  if (treeBuilt || !d.value) return
+  if (typeof window.requestIdleCallback === 'function') {
+    treeBuildIdleId = window.requestIdleCallback(() => {
+      treeBuildIdleId = 0
+      buildTree(d.value.stations, d.value.lines, d.value.buses, d.value.transformers)
+    }, { timeout: 1000 })
+    return
+  }
+  treeBuildTimer = window.setTimeout(() => {
+    treeBuildTimer = 0
+    buildTree(d.value.stations, d.value.lines, d.value.buses, d.value.transformers)
+  }, 200)
+}
+
+function cancelScheduledTreeBuild() {
+  if (treeBuildIdleId && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(treeBuildIdleId)
+  }
+  treeBuildIdleId = 0
+  clearTimeout(treeBuildTimer)
+  treeBuildTimer = 0
+}
+
+function ensureTreeBuilt() {
+  if (treeBuilt || !d.value) return
+  cancelScheduledTreeBuild()
+  buildTree(d.value.stations, d.value.lines, d.value.buses, d.value.transformers)
+}
 
 function buildTree(stations = [], lines = [], buses = [], transformers = []) {
   const stationById = {}
@@ -436,8 +491,6 @@ function buildTree(stations = [], lines = [], buses = [], transformers = []) {
     }
     return group
   }
-
-  stations.forEach(station => ensureGroup(station.id, station.voltage))
 
   buses.forEach(bus => {
     const group = ensureGroup(bus.stationId, bus.voltage)
@@ -487,6 +540,7 @@ function buildTree(stations = [], lines = [], buses = [], transformers = []) {
     })
   })
   tree.value = roots
+  treeBuilt = true
 }
 
 function voltageText(value) {
@@ -541,6 +595,7 @@ function faultTypeForDevice(device) {
 }
 
 function openWiz() {
+  ensureTreeBuilt()
   wzLocked.value = false
   wzMode.value = '正常方式'
   wzType.value = wizardTypes.value[0] || ''
@@ -548,6 +603,7 @@ function openWiz() {
 }
 
 function wizardOpen(defaultKey = '') {
+  ensureTreeBuilt()
   wiz.value = true
   step.value = 0
   autoFocusLocationKey.value = defaultKey
@@ -562,10 +618,23 @@ function wizardOpen(defaultKey = '') {
     if (defaultKey) {
       treeRef.value?.setChecked(defaultKey, true, false)
       treeRef.value?.setCurrentKey(defaultKey)
+      revealTreeKey(defaultKey)
       const device = deviceIndex.get(defaultKey)
       pickedLocation.value = device ? deviceLocation(device) : ''
     }
   })
+}
+
+function revealTreeKey(key) {
+  const treeApi = treeRef.value
+  const node = treeApi?.getNode?.(key)
+  if (!node) return
+  let parent = node.parent
+  while (parent && parent.level > 0) {
+    parent.expand?.()
+    parent = parent.parent
+  }
+  node.expand?.()
 }
 
 function focusSelectedTreeDevice() {
@@ -635,10 +704,13 @@ async function run() {
     page.value = 1
     faults.value = created.concat(faults.value)
     if (d.value) {
-      d.value.faults = faults.value
-      d.value.total = Number(d.value.total || 0) + created.length
-      d.value.highCount = Number(d.value.highCount || 0) + created.filter(f => f.rk === '高').length
-    }
+  d.value = {
+    ...d.value,
+    faults: faults.value,
+    total: Number(d.value.total || 0) + created.length,
+    highCount: Number(d.value.highCount || 0) + created.filter(f => f.rk === '高').length
+  }
+}
     closeWiz()
     nextTick(() => {
       if (tableRef.value) {
@@ -727,10 +799,13 @@ async function removeFault(row) {
     selectedRows.value = selectedRows.value.filter(item => item.id !== row.id)
     if (cur.value && cur.value.id === row.id) cur.value = null
     if (d.value) {
-      d.value.faults = faults.value
-      d.value.total = Math.max(0, Number(d.value.total || 0) - 1)
-      if (row.rk === '高') d.value.highCount = Math.max(0, Number(d.value.highCount || 0) - 1)
-    }
+  d.value = {
+    ...d.value,
+    faults: faults.value,
+    total: Math.max(0, Number(d.value.total || 0) - 1),
+    highCount: Math.max(0, Number(d.value.highCount || 0) - (row.rk === '高' ? 1 : 0))
+  }
+}
     ElMessage.success('预想故障 ' + row.id + ' 已删除')
   } catch (e) {
     // Keep the confirmation open so the user can retry or cancel.
@@ -749,11 +824,14 @@ async function removeSelectedFaults() {
     faults.value = faults.value.filter(row => !ids.has(row.id))
     if (cur.value && ids.has(cur.value.id)) cur.value = null
     if (d.value) {
-      d.value.faults = faults.value
-      d.value.total = Math.max(0, Number(d.value.total || 0) - rows.length)
-      const removedHigh = rows.filter(row => row.rk === '高').length
-      d.value.highCount = Math.max(0, Number(d.value.highCount || 0) - removedHigh)
-    }
+  const removedHigh = rows.filter(row => row.rk === '高').length
+  d.value = {
+    ...d.value,
+    faults: faults.value,
+    total: Math.max(0, Number(d.value.total || 0) - rows.length),
+    highCount: Math.max(0, Number(d.value.highCount || 0) - removedHigh)
+  }
+}
     selectedRows.value = []
     tableRef.value?.clearSelection()
     batchDeleteOpen.value = false
@@ -1155,3 +1233,6 @@ async function removeSelectedFaults() {
 }
 
 </style>
+
+
+

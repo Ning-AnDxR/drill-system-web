@@ -88,9 +88,9 @@ test('sizes station labels by weight', () => {
   const heavy = getStationLabelFontSize({ voltageKv: 750, degree: 10 })
   const light = getStationLabelFontSize({ voltageKv: 35, degree: 0 })
   assert.ok(heavy > light)
-  // 大屏展示基准：普通站至少 11px，重点站最高 13.5px
-  assert.ok(light >= 11 && light < 12)
-  assert.ok(heavy > 13 && heavy <= 13.5)
+  // 全网展示基准：普通站至少 10px，重点站最高 12px
+  assert.ok(light >= 10 && light < 11)
+  assert.ok(heavy > 11 && heavy <= 12)
 
   // 权重模式切换后排序依据随之切换
   const degreeTop = getTopWeightNames(
