@@ -147,7 +147,7 @@
       <div class="main-row">
         <div class="pt-card pt-corner acc-blue pt-fill topo-card">
           <i class="c1"></i><i class="c2"></i>
-          <div class="pt-card-title">定西电网 · {{ topoTitle }}<span v-if="sessionMode && sess && !replayOn" class="pv-live">pandapower 实算</span><span v-if="replayOn" class="pv-live" style="color:#9dffd8;border-color:rgba(0,255,157,.5);margin-left:6px">复 盘</span></div>
+          <div class="pt-card-title">区域电网 · {{ topoTitle }}<span v-if="sessionMode && sess && !replayOn" class="pv-live">pandapower 实算</span><span v-if="replayOn" class="pv-live" style="color:#9dffd8;border-color:rgba(0,255,157,.5);margin-left:6px">复 盘</span></div>
           <div class="topo-svg-box">
             <div class="alarm-banner" v-if="step >= 0 && snap.banner">{{ snap.banner }}</div>
             <div v-for="(f, fi) in step >= 0 ? (snap.floats || []) : []" :key="fi"
@@ -298,118 +298,118 @@ const SIMULATION_UI_ONLY = true
 
 /* ---------- 主线校核数据（静态平移原型 RULES/SIM） ---------- */
 const RULES = [
-  { name: '强送电前开关状态确认', ok: true, desc: '第2步已与变电监控班确认 1114 漳大牵线开关分闸，满足强送电前置条件' },
+  { name: '强送电前开关状态确认', ok: true, desc: '第2步已与变电监控班确认 1114 城西牵线开关分闸，满足强送电前置条件' },
   { name: '通知顺序合规校验', ok: true, desc: '处置步骤顺序正确：通知铁路方与运检单位在前、汇报省调及公司部室在后，与预案 1~5 步一致' },
-  { name: '备自投状态校验', ok: true, desc: '检修期间大草滩牵引变 110kV 进线备自投已退出，与方式单一致，无装置误动风险' },
-  { name: '保护投退一致性校验', ok: true, desc: '1114 漳大牵线距离Ⅰ/Ⅱ段、零序保护投入状态与保护配置库一致（牵引线重合闸按规定退出）' },
+  { name: '备自投状态校验', ok: true, desc: '检修期间城北牵引变 110kV 进线备自投已退出，与方式单一致，无装置误动风险' },
+  { name: '保护投退一致性校验', ok: true, desc: '1114 城西牵线距离Ⅰ/Ⅱ段、零序保护投入状态与保护配置库一致（牵引线重合闸按规定退出）' },
   { name: '调度术语规范校验', ok: true, desc: '操作术语符合调度规范用语（令 / 通知 / 确认 / 汇报）' },
-  { name: '铁路侧转供兜底措施校验', ok: false, desc: '警示：强送电不成功后仅依赖铁路 27.5kV 接触网倒负荷（兰铁电调执行，地调不可控），建议补充与铁路方的联动时限约定' }
+  { name: '铁路侧转供兜底措施校验', ok: false, desc: '警示：强送电不成功后仅依赖铁路 27.5kV 接触网倒负荷（铁路电调执行，地调不可控），建议补充与铁路方的联动时限约定' }
 ]
 const F = (n, mw, mvar, lr) => ({ n, mw, mvar, lr })
 const B = (n, v, ok) => ({ n, v, ok })
 const SIM = [
-  { no: '①', op: '检修方式断面确认（1116 停运 · 1114 单供）', hot: '1114 漳大牵线', lr: 78, dv: '+0.008 pu', bad: false,
-    flows: [F('1114 漳大牵线', 48, 10, 41), F('1116 岷大牵线（检修）', 0, 0, 0), F('漳县变—渭源 110kV 线', 18, 4, 17)],
-    buses: [B('漳县变 110kV Ⅱ母', '1.003', true), B('大草滩牵引变 27.5kV 母线', '0.998', true)] },
-  { no: '②', op: '1114 漳大牵线故障 · 距离Ⅰ段动作两侧跳闸', hot: '—（故障态·基准计算）', lr: 0, dv: '—', bad: false,
-    flows: [F('1114 漳大牵线（故障）', 0, 0, 0), F('漳县变—渭源 110kV 线', 18, 4, 17)],
-    buses: [B('漳县变 110kV Ⅱ母', '0.997', true), B('大草滩牵引变 27.5kV 母线', '0.612', false)] },
-  { no: '③', op: '大草滩牵引变全停 · 27.5kV 接触网失压（减供 48MW）', hot: '大草滩牵引变 27.5kV 母线', lr: 0, dv: '-1.000 pu', bad: true,
-    flows: [F('1114 漳大牵线（故障）', 0, 0, 0), F('漳县变—渭源 110kV 线', 18, 4, 17)],
-    buses: [B('大草滩牵引变 27.5kV 母线', '0.000', false), B('漳县变 110kV Ⅱ母', '1.004', true)] },
-  { no: '④', op: '通知兰铁电调/运检中心/现场检查（预案 1~5 步合规推演）', hot: '—（无电气操作）', lr: 0, dv: '—', bad: false,
-    flows: [F('1114 漳大牵线（故障）', 0, 0, 0)],
-    buses: [B('大草滩牵引变 27.5kV 母线', '0.000', false)] },
-  { no: '⑤', op: '令变电监控班：1114 漳大牵线强送电一次（预案第 6 步）', hot: '1114 漳大牵线（强送）', lr: 41, dv: '+0.006 pu', bad: false,
-    flows: [F('1114 漳大牵线（强送中）', 48, 10, 41), F('1116 岷大牵线（检修）', 0, 0, 0)],
-    buses: [B('大草滩牵引变 27.5kV 母线', '0.971', true)] },
-  { no: '⑥', op: '分支A：强送电成功 · 恢复大草滩牵引变供电', hot: '1114 漳大牵线', lr: 41, dv: '+0.005 pu', bad: false,
-    flows: [F('1114 漳大牵线', 48, 10, 41), F('漳县变—渭源 110kV 线', 18, 4, 17)],
-    buses: [B('大草滩牵引变 27.5kV 母线', '0.997', true), B('漳县变 110kV Ⅱ母', '1.002', true)] },
-  { no: '⑦', op: '分支B：强送电不成功 · 全停持续（铁路中断风险）', hot: '大草滩牵引变 27.5kV 母线', lr: 0, dv: '-1.000 pu', bad: true,
-    flows: [F('1114 漳大牵线（强送失败）', 0, 0, 0), F('漳县变—渭源 110kV 线', 18, 4, 17)],
-    buses: [B('大草滩牵引变 27.5kV 母线', '0.000', false), B('漳县变 110kV Ⅱ母', '1.004', true)] },
-  { no: '⑧', op: '通知兰铁电调：27.5kV 接触网倒负荷（铁路侧执行）', hot: '铁路接触网（邻段牵引变）', lr: 74, dv: '—', bad: false,
-    flows: [F('铁路 27.5kV 接触网（倒负荷）', 48, 10, 74), F('1114 漳大牵线（待修）', 0, 0, 0)],
+  { no: '①', op: '检修方式断面确认（1116 停运 · 1114 单供）', hot: '1114 城西牵线', lr: 78, dv: '+0.008 pu', bad: false,
+    flows: [F('1114 城西牵线', 48, 10, 41), F('1116 城南牵线（检修）', 0, 0, 0), F('城西变—城北 110kV 线', 18, 4, 17)],
+    buses: [B('城西变 110kV Ⅱ母', '1.003', true), B('城北牵引变 27.5kV 母线', '0.998', true)] },
+  { no: '②', op: '1114 城西牵线故障 · 距离Ⅰ段动作两侧跳闸', hot: '—（故障态·基准计算）', lr: 0, dv: '—', bad: false,
+    flows: [F('1114 城西牵线（故障）', 0, 0, 0), F('城西变—城北 110kV 线', 18, 4, 17)],
+    buses: [B('城西变 110kV Ⅱ母', '0.997', true), B('城北牵引变 27.5kV 母线', '0.612', false)] },
+  { no: '③', op: '城北牵引变全停 · 27.5kV 接触网失压（减供 48MW）', hot: '城北牵引变 27.5kV 母线', lr: 0, dv: '-1.000 pu', bad: true,
+    flows: [F('1114 城西牵线（故障）', 0, 0, 0), F('城西变—城北 110kV 线', 18, 4, 17)],
+    buses: [B('城北牵引变 27.5kV 母线', '0.000', false), B('城西变 110kV Ⅱ母', '1.004', true)] },
+  { no: '④', op: '通知铁路电调/运检中心/现场检查（预案 1~5 步合规推演）', hot: '—（无电气操作）', lr: 0, dv: '—', bad: false,
+    flows: [F('1114 城西牵线（故障）', 0, 0, 0)],
+    buses: [B('城北牵引变 27.5kV 母线', '0.000', false)] },
+  { no: '⑤', op: '令变电监控班：1114 城西牵线强送电一次（预案第 6 步）', hot: '1114 城西牵线（强送）', lr: 41, dv: '+0.006 pu', bad: false,
+    flows: [F('1114 城西牵线（强送中）', 48, 10, 41), F('1116 城南牵线（检修）', 0, 0, 0)],
+    buses: [B('城北牵引变 27.5kV 母线', '0.971', true)] },
+  { no: '⑥', op: '分支A：强送电成功 · 恢复城北牵引变供电', hot: '1114 城西牵线', lr: 41, dv: '+0.005 pu', bad: false,
+    flows: [F('1114 城西牵线', 48, 10, 41), F('城西变—城北 110kV 线', 18, 4, 17)],
+    buses: [B('城北牵引变 27.5kV 母线', '0.997', true), B('城西变 110kV Ⅱ母', '1.002', true)] },
+  { no: '⑦', op: '分支B：强送电不成功 · 全停持续（铁路中断风险）', hot: '城北牵引变 27.5kV 母线', lr: 0, dv: '-1.000 pu', bad: true,
+    flows: [F('1114 城西牵线（强送失败）', 0, 0, 0), F('城西变—城北 110kV 线', 18, 4, 17)],
+    buses: [B('城北牵引变 27.5kV 母线', '0.000', false), B('城西变 110kV Ⅱ母', '1.004', true)] },
+  { no: '⑧', op: '通知铁路电调：27.5kV 接触网倒负荷（铁路侧执行）', hot: '铁路接触网（邻段牵引变）', lr: 74, dv: '—', bad: false,
+    flows: [F('铁路 27.5kV 接触网（倒负荷）', 48, 10, 74), F('1114 城西牵线（待修）', 0, 0, 0)],
     buses: [B('邻段牵引变 27.5kV 母线', '0.984', true)] },
-  { no: '⑨', op: '1116 竣工送电 · 恢复正常方式（1114 转冷备 · 备自投恢复投入）', hot: '1116 岷大牵线', lr: 41, dv: '+0.007 pu', bad: false,
-    flows: [F('1116 岷大牵线', 48, 10, 41), F('1114 漳大牵线（冷备用）', 0, 0, 0)],
-    buses: [B('大草滩牵引变 27.5kV 母线', '0.998', true), B('岷县变 110kV 母线', '1.005', true)] }
+  { no: '⑨', op: '1116 竣工送电 · 恢复正常方式（1114 转冷备 · 备自投恢复投入）', hot: '1116 城南牵线', lr: 41, dv: '+0.007 pu', bad: false,
+    flows: [F('1116 城南牵线', 48, 10, 41), F('1114 城西牵线（冷备用）', 0, 0, 0)],
+    buses: [B('城北牵引变 27.5kV 母线', '0.998', true), B('城南变 110kV 母线', '1.005', true)] }
 ]
 
 /* ---------- 推演图元与主线 9 步快照（静态平移） ---------- */
 const NODES = [
-  { k: 'dingxi', name: '岷县变', v: 330, x: 175, y: 132, r: 26 },
-  { k: 'lintao', name: '定西变', v: 330, x: 150, y: 372, r: 24 },
-  { k: 'weiyuan', name: '渭源变', v: 110, x: 415, y: 96, r: 20 },
-  { k: 'longxi', name: '漳县变', v: 110, x: 400, y: 330, r: 24 },
-  { k: 'tongwei', name: '大草滩', v: 110, x: 715, y: 230, r: 25 }
+  { k: 'region', name: '城南变', v: 330, x: 175, y: 132, r: 26 },
+  { k: 'lintao', name: '城东变', v: 330, x: 150, y: 372, r: 24 },
+  { k: 'weiyuan', name: '城北变', v: 110, x: 415, y: 96, r: 20 },
+  { k: 'longxi', name: '城西变', v: 110, x: 400, y: 330, r: 24 },
+  { k: 'tongwei', name: '城北', v: 110, x: 715, y: 230, r: 25 }
 ]
 const LINES = [
-  { k: 'dx_lx1', d: 'M 168 158 Q 138 250 154 348', w: 2.6, label: '330kV 定岷线', lx: 196, ly: 255, mx: 152, my: 252 },
-  { k: 'lx_wy', d: 'M 400 306 L 412 118', w: 1.8, label: '110kV 漳渭线', lx: 452, ly: 212, mx: 406, my: 212 },
-  { k: 'lt2', d: 'M 199 143 Q 470 128 690 218', w: 2.6, label: '1116 岷大牵线', lx: 430, ly: 118, mx: 430, my: 146 },
-  { k: 'lt1', d: 'M 425 316 Q 580 310 686 248', w: 3, label: '1114 漳大牵线', lx: 575, ly: 306, mx: 560, my: 288 },
+  { k: 'line_se', d: 'M 168 158 Q 138 250 154 348', w: 2.6, label: '330kV 城东南联络线', lx: 196, ly: 255, mx: 152, my: 252 },
+  { k: 'lx_wy', d: 'M 400 306 L 412 118', w: 1.8, label: '110kV 城西城北线', lx: 452, ly: 212, mx: 406, my: 212 },
+  { k: 'lt2', d: 'M 199 143 Q 470 128 690 218', w: 2.6, label: '1116 城南牵线', lx: 430, ly: 118, mx: 430, my: 146 },
+  { k: 'lt1', d: 'M 425 316 Q 580 310 686 248', w: 3, label: '1114 城西牵线', lx: 575, ly: 306, mx: 560, my: 288 },
   { k: 'at', d: 'M 744 230 L 862 230', w: 2.4, label: '27.5kV 接触网（铁路）', lx: 803, ly: 210, mx: 803, my: 230 }
 ]
-const FLOW_KEYS = ['lt1', 'lt2', 'at', 'lx_wy', 'dx_lx1']
-const FLOW_NAMES = { lt1: '1114 漳大牵线（漳县→大草滩）', lt2: '1116 岷大牵线（岷县→大草滩）', at: '27.5kV 接触网（铁路侧）', lx_wy: '110kV 漳渭线', dx_lx1: '330kV 定岷线' }
+const FLOW_KEYS = ['lt1', 'lt2', 'at', 'lx_wy', 'line_se']
+const FLOW_NAMES = { lt1: '1114 城西牵线（城西→城北）', lt2: '1116 城南牵线（城南→城北）', at: '27.5kV 接触网（铁路侧）', lx_wy: '110kV 城西城北线', line_se: '330kV 城东南联络线' }
 const BUS_KEYS = ['tw110', 'tw35', 'lx110', 'my35']
-const BUS_NAMES = { tw110: '大草滩牵引变 27.5kV 母线', tw35: '大草滩牵引变 110kV 进线', lx110: '漳县变 110kV Ⅱ母', my35: '岷县变 110kV 母线' }
+const BUS_NAMES = { tw110: '城北牵引变 27.5kV 母线', tw35: '城北牵引变 110kV 进线', lx110: '城西变 110kV Ⅱ母', my35: '城南变 110kV 母线' }
 
-const FL = (lt1, lt2, at, lxwy, dxlx1) => ({ lt1, lt2, at, lx_wy: lxwy, dx_lx1: dxlx1 })
+const FL = (lt1, lt2, at, lxwy, dxlx1) => ({ lt1, lt2, at, lx_wy: lxwy, line_se: dxlx1 })
 const VT = (tw110, tw35, lx110, my35) => ({ tw110, tw35, lx110, my35 })
 const MAIN_STEPS = [
   { no: '①', title: '检修方式确认（1116 停运 · 1114 单供）',
-    desc: '#2026-0901 检修票执行：1116 岷大牵线停电检修（09-01~09-04），1114 漳大牵线冷备用转运行、单电源供大草滩牵引变（48MW · 负载率 41%），进线备自投退出。',
+    desc: '#2026-0901 检修票执行：1116 城南牵线停电检修（09-01~09-04），1114 城西牵线冷备用转运行、单电源供城北牵引变（48MW · 负载率 41%），进线备自投退出。',
     nodes: {}, lines: { lt2: 'repair' },
-    floats: [{ cls: 'ff-warn', text: '1116 岷大牵线停电检修 · 1114 漳大牵线单电源 · 备自投退出', left: '22%', top: '14%' }],
+    floats: [{ cls: 'ff-warn', text: '1116 城南牵线停电检修 · 1114 城西牵线单电源 · 备自投退出', left: '22%', top: '14%' }],
     flows: FL({ mw: 48, mvar: 10, lr: 41 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 48, mvar: 10, lr: 74 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.998', '1.003', '1.003', '1.005') },
-  { no: '②', title: '1114 漳大牵线故障 · 距离Ⅰ段动作两侧跳闸',
-    desc: '110kV 1114 漳大牵线故障跳闸（预想故障 F-2026-0131），距离Ⅰ段保护动作、两侧断路器跳闸（牵引线重合闸按规定退出）。地调与变电监控班确认开关分闸（预案第 2 步）。',
+  { no: '②', title: '1114 城西牵线故障 · 距离Ⅰ段动作两侧跳闸',
+    desc: '110kV 1114 城西牵线故障跳闸（预想故障 F-2026-0131），距离Ⅰ段保护动作、两侧断路器跳闸（牵引线重合闸按规定退出）。地调与变电监控班确认开关分闸（预案第 2 步）。',
     nodes: { tongwei: 'warn' }, lines: { lt2: 'repair', lt1: 'fault' },
-    floats: [{ cls: 'ff-bad', text: '1114 漳大牵线故障跳闸 · 距离Ⅰ段动作 · 两侧分闸', left: '30%', top: '16%' }],
+    floats: [{ cls: 'ff-bad', text: '1114 城西牵线故障跳闸 · 距离Ⅰ段动作 · 两侧分闸', left: '30%', top: '16%' }],
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.612', '0.640', '0.997', '1.004') },
-  { no: '③', title: '大草滩牵引变全停 · 27.5kV 接触网失压',
-    desc: '1114 漳大牵线无法供电（检修期间无备用通道、备自投已退出），大草滩牵引变全停、27.5kV 接触网失压，减供负荷 48MW，铁路行车中断风险——事件等级六级电网事件。',
+  { no: '③', title: '城北牵引变全停 · 27.5kV 接触网失压',
+    desc: '1114 城西牵线无法供电（检修期间无备用通道、备自投已退出），城北牵引变全停、27.5kV 接触网失压，减供负荷 48MW，铁路行车中断风险——事件等级六级电网事件。',
     nodes: { tongwei: 'dead' }, lines: { lt2: 'repair', lt1: 'outage', at: 'dead' },
-    banner: '全停告警：大草滩牵引变全停 · 27.5kV 接触网失压 · 减供 48MW · 铁路行车中断风险',
+    banner: '全停告警：城北牵引变全停 · 27.5kV 接触网失压 · 减供 48MW · 铁路行车中断风险',
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.000', '0.000', '1.004', '1.004') },
   { no: '④', title: '通知联动（预案第 1~5 步）',
-    desc: '地调立即通知兰铁电调、兰渝铁调、输电运检中心启动相关事故预案并汇报省调及公司相关部室（第1步）；通知兰铁电调兰渝铁调"1114 失压、准备强送"（第3步）；通知输电运检中心事故巡线（第4步）；通知岷县运维班现场检查漳县变 1114 间隔一、二次设备（第5步）。',
+    desc: '地调立即通知铁路电调、铁路调度、输电运检中心启动相关事故预案并汇报省调及公司相关部室（第1步）；通知铁路电调铁路调度"1114 失压、准备强送"（第3步）；通知输电运检中心事故巡线（第4步）；通知城南运维班现场检查城西变 1114 间隔一、二次设备（第5步）。',
     nodes: { tongwei: 'dead' }, lines: { lt2: 'repair', lt1: 'outage', at: 'dead' },
-    floats: [{ cls: 'ff-warn', text: '已通知：兰铁电调/兰渝铁调 · 输电运检中心（巡线）· 岷县运维班（现场检查）', left: '18%', top: '12%' }],
+    floats: [{ cls: 'ff-warn', text: '已通知：铁路电调/铁路调度 · 输电运检中心（巡线）· 城南运维班（现场检查）', left: '18%', top: '12%' }],
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.000', '0.000', '1.004', '1.004') },
-  { no: '⑤', title: '令变电监控班：1114 漳大牵线强送电一次（第 6 步）',
-    desc: '地调令变电监控班对 110kV 漳县变 1114 漳大牵线强送电一次。强送结果为分支推演分叉点：第⑥步推演"强送成功"、第⑦步推演"强送不成功"，可分别点击查看两种结局。',
+  { no: '⑤', title: '令变电监控班：1114 城西牵线强送电一次（第 6 步）',
+    desc: '地调令变电监控班对 110kV 城西变 1114 城西牵线强送电一次。强送结果为分支推演分叉点：第⑥步推演"强送成功"、第⑦步推演"强送不成功"，可分别点击查看两种结局。',
     nodes: { tongwei: 'dead' }, lines: { lt2: 'repair', lt1: 'fault', at: 'dead' },
     floats: [{ cls: 'ff-warn', text: '强送电执行中… → 下方第⑥/⑦步为分支推演（点击切换结局）', left: '24%', top: '10%' }],
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.000', '0.000', '1.004', '1.004') },
   { no: '⑥', title: '分支A：强送电成功 · 恢复供电', br: true,
-    desc: '强送电成功（预案第 7 步）：1114 漳大牵线恢复送电，大草滩牵引变恢复供电，27.5kV 接触网恢复带电。地调通知输电运检中心、兰铁电调兰渝铁调"强送电成功"，电网侧处置结束。',
+    desc: '强送电成功（预案第 7 步）：1114 城西牵线恢复送电，城北牵引变恢复供电，27.5kV 接触网恢复带电。地调通知输电运检中心、铁路电调铁路调度"强送电成功"，电网侧处置结束。',
     nodes: {}, lines: { lt2: 'repair', lt1: 'energized', at: 'energized' },
-    floats: [{ cls: 'ff-ok', text: '强送电成功 · 大草滩牵引变恢复供电（48MW · 负载率 41%）', left: '28%', top: '14%' }],
+    floats: [{ cls: 'ff-ok', text: '强送电成功 · 城北牵引变恢复供电（48MW · 负载率 41%）', left: '28%', top: '14%' }],
     flows: FL({ mw: 48, mvar: 10, lr: 41 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 48, mvar: 10, lr: 74 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.997', '1.002', '1.002', '1.005') },
   { no: '⑦', title: '分支B：强送电不成功 · 全停持续', br: true,
-    desc: '强送电不成功（预案第 8 步，永久性故障再跳闸）：大草滩牵引变全停持续、27.5kV 接触网失压，减供 48MW。地调通知输电运检中心"强送不成功"，并通知兰铁电调兰渝铁调通过铁路 27.5kV 接触网将负荷倒至其他牵引变。',
+    desc: '强送电不成功（预案第 8 步，永久性故障再跳闸）：城北牵引变全停持续、27.5kV 接触网失压，减供 48MW。地调通知输电运检中心"强送不成功"，并通知铁路电调铁路调度通过铁路 27.5kV 接触网将负荷倒至其他牵引变。',
     nodes: { tongwei: 'dead' }, lines: { lt2: 'repair', lt1: 'fault', at: 'dead' },
-    banner: '全停持续：强送电不成功 · 大草滩牵引变全停 · 减供 48MW · 转铁路侧接触网倒负荷',
+    banner: '全停持续：强送电不成功 · 城北牵引变全停 · 减供 48MW · 转铁路侧接触网倒负荷',
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.000', '0.000', '1.004', '1.004') },
   { no: '⑧', title: '铁路侧倒负荷（分支B后续 · 第 8①步）',
-    desc: '兰铁电调兰渝铁调执行：通过铁路 27.5kV 接触网（越区供电）将大草滩牵引变负荷倒至其他牵引变（邻段代供 48MW · 负载率 74%）。大草滩本站维持全停待修，铁路牵引供电由邻段牵引变承担。',
+    desc: '铁路电调铁路调度执行：通过铁路 27.5kV 接触网（越区供电）将城北牵引变负荷倒至其他牵引变（邻段代供 48MW · 负载率 74%）。城北本站维持全停待修，铁路牵引供电由邻段牵引变承担。',
     nodes: { tongwei: 'dead' }, lines: { lt2: 'repair', lt1: 'outage', at: 'energized' },
-    floats: [{ cls: 'ff-ok', text: '兰铁电调执行：27.5kV 接触网越区供电 · 负荷倒至邻段牵引变（铁路侧执行 · 地调不可控）', left: '12%', top: '8%' }],
+    floats: [{ cls: 'ff-ok', text: '铁路电调执行：27.5kV 接触网越区供电 · 负荷倒至邻段牵引变（铁路侧执行 · 地调不可控）', left: '12%', top: '8%' }],
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 0, mvar: 0, lr: 0 }, { mw: 48, mvar: 10, lr: 74 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 168, mvar: 40, lr: 46 }),
     volts: VT('0.000', '0.000', '1.004', '1.004') },
   { no: '⑨', title: '恢复正常供电方式（第 9 步）',
-    desc: '待 1114 漳大牵线消缺送电或 1116 岷大牵线竣工送电（9月4日后）后，恢复大草滩牵引变正常供电方式：1116 运行（48MW · 负载率 41%）、1114 转冷备用、110kV 进线备自投恢复投入。演练结束。',
+    desc: '待 1114 城西牵线消缺送电或 1116 城南牵线竣工送电（9月4日后）后，恢复城北牵引变正常供电方式：1116 运行（48MW · 负载率 41%）、1114 转冷备用、110kV 进线备自投恢复投入。演练结束。',
     nodes: {}, lines: { lt2: 'energized', lt1: 'off', at: 'energized' },
     floats: [{ cls: 'ff-ok', text: '恢复正常方式：1116 运行 · 1114 冷备用 · 备自投恢复投入', left: '26%', top: '10%' }],
     flows: FL({ mw: 0, mvar: 0, lr: 0 }, { mw: 48, mvar: 10, lr: 41 }, { mw: 48, mvar: 10, lr: 74 }, { mw: 18, mvar: 4, lr: 17 }, { mw: 170, mvar: 41, lr: 46 }),
@@ -489,7 +489,7 @@ function stationsIn(name) {
 function buildResult(p) {
   if (p.no === 'YJ-2026-0131') {
     return { verdict: 'cond', rules: RULES, sim: SIM,
-      concl: '仿真 9 步推演完成：分支A（强送成功）恢复供电无越限；分支B（第⑦步强送不成功）大草滩牵引变全停持续、减供 48MW，兜底措施依赖铁路侧接触网倒负荷（地调不可控），建议与兰铁电调明确联动时限并复核后发布' }
+      concl: '仿真 9 步推演完成：分支A（强送成功）恢复供电无越限；分支B（第⑦步强送不成功）城北牵引变全停持续、减供 48MW，兜底措施依赖铁路侧接触网倒负荷（地调不可控），建议与铁路电调明确联动时限并复核后发布' }
   }
   const fail = !!p.fail
   const dev = shortDev(p.name)
@@ -507,17 +507,17 @@ function buildResult(p) {
   ]
   const sim = [
     { no: '①', op: '正常运行监视（' + p.mode + '）', hot: dev, lr: 66, dv: '+0.009 pu', bad: false,
-      flows: [F(dev, 41, 9, 66), F('定西—陇西 330kV Ⅰ线', 279, 59, 69)], buses: [B(b1, '1.003', true), B(b2, '0.997', true)] },
+      flows: [F(dev, 41, 9, 66), F('城东—城西 330kV Ⅰ线', 279, 59, 69)], buses: [B(b1, '1.003', true), B(b2, '0.997', true)] },
     { no: '②', op: dev + ' 故障·保护动作跳闸', hot: '—（故障态·基准计算）', lr: 0, dv: '—', bad: false,
-      flows: [F(dev + '（故障）', 0, 0, 0), F('定西—陇西 330kV Ⅰ线', 281, 60, 70)], buses: [B(b1, '0.988', true), B(b2, '0.981', true)] },
-    { no: '③', op: '拉开两侧刀闸·故障隔离', hot: '定西—陇西 330kV Ⅰ线', lr: 72, dv: '-0.012 pu', bad: false,
-      flows: [F('定西—陇西 330kV Ⅰ线', 284, 61, 72), F(dev + '（隔离）', 0, 0, 0)], buses: [B(b1, '0.991', true), B(b2, '0.984', true)] },
+      flows: [F(dev + '（故障）', 0, 0, 0), F('城东—城西 330kV Ⅰ线', 281, 60, 70)], buses: [B(b1, '0.988', true), B(b2, '0.981', true)] },
+    { no: '③', op: '拉开两侧刀闸·故障隔离', hot: '城东—城西 330kV Ⅰ线', lr: 72, dv: '-0.012 pu', bad: false,
+      flows: [F('城东—城西 330kV Ⅰ线', 284, 61, 72), F(dev + '（隔离）', 0, 0, 0)], buses: [B(b1, '0.991', true), B(b2, '0.984', true)] },
     { no: '④', op: '负荷转供·' + st[st.length - 1].name + '片区倒由联络线供电', hot: dev, lr: fail ? 92 : 84, dv: fail ? '-0.031 pu' : '-0.018 pu', bad: false,
-      flows: [F(dev, fail ? 21 : 19, 5, fail ? 92 : 84), F('定西—陇西 330kV Ⅰ线', 286, 62, 71)], buses: [B(b1, fail ? '0.964' : '0.992', true), B(b2, fail ? '0.961' : '0.989', true)] },
+      flows: [F(dev, fail ? 21 : 19, 5, fail ? 92 : 84), F('城东—城西 330kV Ⅰ线', 286, 62, 71)], buses: [B(b1, fail ? '0.964' : '0.992', true), B(b2, fail ? '0.961' : '0.989', true)] },
     { no: '⑤', op: fail ? '转供断面核校·越限' : '方式调整后潮流核校', hot: dev, lr: fail ? 112 : 81, dv: fail ? '-0.061 pu' : '-0.015 pu', bad: fail,
-      flows: [F(dev, fail ? 24 : 17, fail ? 6 : 4, fail ? 112 : 81), F('定西—陇西 330kV Ⅰ线', 290, 64, 72)], buses: [B(b1, fail ? '0.937' : '0.994', !fail), B(b2, fail ? '0.944' : '0.991', !fail)] },
-    { no: '⑥', op: '恢复正常方式·故障设备转检修', hot: '定西—陇西 330kV Ⅰ线', lr: 68, dv: '+0.007 pu', bad: false,
-      flows: [F('定西—陇西 330kV Ⅰ线', 277, 59, 68), F(dev + '（检修）', 0, 0, 0)], buses: [B(b1, '1.001', true), B(b2, '0.995', true)] }
+      flows: [F(dev, fail ? 24 : 17, fail ? 6 : 4, fail ? 112 : 81), F('城东—城西 330kV Ⅰ线', 290, 64, 72)], buses: [B(b1, fail ? '0.937' : '0.994', !fail), B(b2, fail ? '0.944' : '0.991', !fail)] },
+    { no: '⑥', op: '恢复正常方式·故障设备转检修', hot: '城东—城西 330kV Ⅰ线', lr: 68, dv: '+0.007 pu', bad: false,
+      flows: [F('城东—城西 330kV Ⅰ线', 277, 59, 68), F(dev + '（检修）', 0, 0, 0)], buses: [B(b1, '1.001', true), B(b2, '0.995', true)] }
   ]
   return {
     verdict: fail ? 'fail' : 'pass', rules, sim,
@@ -529,10 +529,10 @@ function buildResult(p) {
 
 function buildDrill(p) {
   if (p.no === 'YJ-2026-0131') {
-    return { steps: MAIN_STEPS, topoTitle: '大草滩牵引变供电片区态势推演',
-      introTitle: '1116 岷大牵线检修期间 1114 漳大牵线故障跳闸 · 全流程演练推演',
+    return { steps: MAIN_STEPS, topoTitle: '城北牵引变供电片区态势推演',
+      introTitle: '1116 城南牵线检修期间 1114 城西牵线故障跳闸 · 全流程演练推演',
       nodes: NODES, lines: LINES, flowNames: FLOW_NAMES, busNames: BUS_NAMES,
-      sumInfo: { ovr: '第③/⑦步全停失压（减供 48MW）', correct: '通知 · 确认 · 强送步骤符合规程与预案 1~6 步', concl: '有条件通过：强送失败分支依赖铁路侧接触网倒负荷，建议与兰铁电调明确联动时限', conclColor: '#ffe8a8' } }
+      sumInfo: { ovr: '第③/⑦步全停失压（减供 48MW）', correct: '通知 · 确认 · 强送步骤符合规程与预案 1~6 步', concl: '有条件通过：强送失败分支依赖铁路侧接触网倒负荷，建议与铁路电调明确联动时限', conclColor: '#ffe8a8' } }
   }
   const fail = !!p.fail
   const dev = shortDev(p.name)
@@ -598,7 +598,7 @@ function buildDrill(p) {
       if (l.k === 'lx_wy') return { ...l, label: '35kV 联络' }
       return l
     }),
-    flowNames: { dx_lx1: FLOW_NAMES.dx_lx1, lt2: '联络线', at: '转供线', lt1: dev, lx_wy: '35kV 联络线' },
+    flowNames: { line_se: FLOW_NAMES.line_se, lt2: '联络线', at: '转供线', lt1: dev, lx_wy: '35kV 联络线' },
     busNames: { tw110: stL.name + ' ' + stL.voltage + 'kV 母线', tw35: stL.name + ' 35kV 母线', lx110: st0.name + ' ' + st0.voltage + 'kV Ⅰ母', my35: stL.name + '片区 35kV 末端母线' },
     sumInfo: fail
       ? { ovr: '1 步 2 项（转供线 112% · 0.937pu）', correct: '隔离 · 转供步骤执行规范（转供断面越限）', concl: '建议修订：转供策略改为分列供电并限负荷', conclColor: '#ff8ba0' }
@@ -706,7 +706,7 @@ const sumView = computed(() => {
   const okB = touched.value.indexOf(6) >= 0
   const path = failB && okB ? '双分支均已推演' : (failB ? '推演路径：分支B（强送不成功 → 铁路倒负荷）' : '推演路径：分支A（强送成功 → 恢复供电）')
   const tip = failB
-    ? '强送失败分支兜底依赖铁路侧接触网倒负荷（地调不可控），建议修订：与兰铁电调明确联动时限并复核'
+    ? '强送失败分支兜底依赖铁路侧接触网倒负荷（地调不可控），建议修订：与铁路电调明确联动时限并复核'
     : '强送成功分支处置有效；建议同步推演分支B完善兜底措施后复核'
   return { ...s, concl: path + ' — ' + tip }
 })

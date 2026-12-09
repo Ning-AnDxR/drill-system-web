@@ -2,12 +2,12 @@
   <div ref="el" class="map3d"></div>
 </template>
 
-<!-- 定西市 3D 地图 · 电网潮流态势（index.html initMap3D 移植，props 驱动） -->
+<!-- 示例区域 3D 地图 · 电网潮流态势（index.html initMap3D 移植，props 驱动） -->
 <script setup>
 import * as echarts from 'echarts'
 import 'echarts-gl'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import DINGXI_GEO from '../../assets/dingxi-geo'
+import REGION_GEO from '../../assets/region-geo'
 
 const props = defineProps({
   stations: { type: Array, default: () => [] },   // [{id,name,voltage,geo:[lon,lat]}]
@@ -28,7 +28,7 @@ function scheduleChartResize() {
 
 onMounted(() => {
   if (!el.value) return
-  echarts.registerMap('dingxi', DINGXI_GEO)
+  echarts.registerMap('region', REGION_GEO)
   chart = echarts.init(el.value)
   chart.setOption(buildOption(props.stations, props.lines))
   window.addEventListener('resize', scheduleChartResize)
@@ -64,7 +64,7 @@ function buildOption(stations, lines) {
   const norm = [], fault = []
   /* 县区名称：计算几何中心，以零尺寸散点标签贴附地块上表面（任意视角均朝向观察者） */
   const countyLabels = []
-  ;(DINGXI_GEO.features || []).forEach(f => {
+  ;(REGION_GEO.features || []).forEach(f => {
     if (!f.geometry) return
     const polys = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]
     const ring = polys[0][0] || []
@@ -122,18 +122,18 @@ function buildOption(stations, lines) {
       }
     },
     geo3D: {
-      map: 'dingxi', regionHeight: 3.2,
+      map: 'region', regionHeight: 3.2,
       shading: 'lambert', environment: 'none',
       itemStyle: { color: '#164595', borderColor: '#35d3ff', borderWidth: 2, opacity: .52 },
       /* 分县区微渐变色，增强立体层次（全息半透明） */
       regions: [
         { name: '安定区', itemStyle: { color: '#1d55b5', opacity: .58 } },
-        { name: '通渭县', itemStyle: { color: '#14479a', opacity: .54 } },
-        { name: '陇西县', itemStyle: { color: '#1a4fa8', opacity: .56 } },
-        { name: '渭源县', itemStyle: { color: '#123f85', opacity: .52 } },
-        { name: '临洮县', itemStyle: { color: '#17509f', opacity: .55 } },
-        { name: '漳县', itemStyle: { color: '#164595', opacity: .53 } },
-        { name: '岷县', itemStyle: { color: '#1e5abb', opacity: .57 } }
+        { name: '城东县', itemStyle: { color: '#14479a', opacity: .54 } },
+        { name: '城西县', itemStyle: { color: '#1a4fa8', opacity: .56 } },
+        { name: '城北县', itemStyle: { color: '#123f85', opacity: .52 } },
+        { name: '城东南县', itemStyle: { color: '#17509f', opacity: .55 } },
+        { name: '城西', itemStyle: { color: '#164595', opacity: .53 } },
+        { name: '城南', itemStyle: { color: '#1e5abb', opacity: .57 } }
       ],
       label: { show: false, color: 'rgba(225,240,255,1)', fontSize: 14.5, fontWeight: 'bold' },
       emphasis: {

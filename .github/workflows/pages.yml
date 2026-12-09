@@ -27,7 +27,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - run: npm ci
-      - run: npx vite build --base=/dx_sgya_web/
+      - run: npx vite build --base=/drill-system-web/
       - uses: actions/configure-pages@v5
         with:
           enablement: true

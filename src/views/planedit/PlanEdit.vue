@@ -76,7 +76,7 @@
           <div class="ch-body">
             <div class="doc-box cover-box">
               <div class="cover-t">{{ cover.title }}</div>
-              <div class="cover-s">国网定西供电公司电力调度中心 · {{ cover.month }}</div>
+              <div class="cover-s">调度演练中心 · {{ cover.month }}</div>
             </div>
             <div class="f-row"><span class="fl">预案名称</span><el-input v-model="cover.title" size="small" @input="markChapter('cover')" /></div>
             <div class="f-row"><span class="fl">编　制</span><el-input v-model="cover.author" size="small" @input="markChapter('cover')" /></div>
@@ -195,7 +195,7 @@
             <el-input type="textarea" :rows="4" v-model="loadText" @input="markChapter('load')" />
             <div class="kv-form">
               <div class="f-row"><span class="fl">{{ d.affectedObject || '受影响厂站' }}</span><b>{{ formatNumber(d.affectedLoadMw) }} MW</b></div>
-              <div class="f-row"><span class="fl">定西电网总负荷</span><b>{{ formatNumber(d.totalLoadMw) }} MW</b></div>
+              <div class="f-row"><span class="fl">区域电网总负荷</span><b>{{ formatNumber(d.totalLoadMw) }} MW</b></div>
               <div class="f-row"><span class="fl">失压负荷占比</span><b>{{ formatPercent(d.lossRatio) }}</b></div>
             </div>
           </div>

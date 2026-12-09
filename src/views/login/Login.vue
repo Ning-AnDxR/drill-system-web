@@ -11,7 +11,7 @@
             <path d="M36 12 L22 36 L30 36 L27 52 L42 28 L33.5 28 Z" fill="none" stroke="#00d4ff"
               stroke-width="2.5" stroke-linejoin="round" />
           </svg>
-          <span class="lg-org">国网定西供电公司 · 调度中心</span>
+          <span class="lg-org">调度演练中心</span>
         </div>
         <h1 class="lg-title">电网调度事故预案<br>辅助编制与验证系统</h1>
         <p class="lg-slogan">数字化推演 · 让每一步处置都有据可依</p>
@@ -56,7 +56,7 @@
           <el-button class="lg-btn" size="large" :loading="loading" @click="submit">登 录</el-button>
         </el-form>
       </div>
-      <div class="lg-foot">© 国网定西供电公司 · 调度中心&nbsp;&nbsp;|&nbsp;&nbsp;V1.0</div>
+      <div class="lg-foot">© 调度演练中心&nbsp;&nbsp;|&nbsp;&nbsp;V1.0</div>
     </div>
   </div>
 </template>

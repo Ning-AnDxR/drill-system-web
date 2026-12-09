@@ -63,11 +63,11 @@
         </div>
       </div>
 
-      <!-- 中央：定西市 3D 地图 · 电网潮流态势 -->
+      <!-- 中央：示例区域 3D 地图 · 电网潮流态势 -->
       <div class="pt-card pt-corner acc-cyan pt-fill flow-card">
         <i class="c1"></i><i class="c2"></i>
         <div class="pt-card-title">
-          定西电网 · 潮流态势
+          区域电网 · 潮流态势
           <em class="map-source" title="内置示意网架，潮流与负载率为演示值，不代表实时调度数据">示意网架 · 非实时潮流</em>
         </div>
         <div class="map-legend">

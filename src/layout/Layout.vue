@@ -3,7 +3,7 @@
     <ParticleBg />
     <header class="pt-topbar">
       <div class="pt-brand"><span class="pt-brand-deco"></span>
-        <div class="pt-brand-txt"><h1>事故预案辅助编制与验证系统</h1><em>国网定西供电公司 · 调度中心</em></div>
+        <div class="pt-brand-txt"><h1>事故预案辅助编制与验证系统</h1><em>调度演练中心</em></div>
       </div>
       <nav class="pt-nav">
         <template v-for="m in menus" :key="m.id">
